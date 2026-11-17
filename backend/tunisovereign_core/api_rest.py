@@ -22,50 +22,9 @@ from .models import (
 )
 from agent.langgraph_agent import run_sovereign_agent_loop
 
-
-# ============================================================================
-# 1. Custom SimpleJWT Claims Serializer (Role, Governorate & Wallet Address)
-# ============================================================================
-class SovereignTokenObtainPairSerializer(TokenObtainPairSerializer):
-    @classmethod
-    def get_token(cls, user: StakeholderUser):
-        token = super().get_token(user)
-        token["role"] = user.role
-        token["governorate"] = user.governorate
-        token["wallet_address"] = user.wallet_address or ""
-        token["preferred_dialect"] = user.preferred_dialect
-        return token
-
-
-class SovereignTokenObtainPairView(TokenObtainPairView):
-    serializer_class = SovereignTokenObtainPairSerializer
-
-
-# ============================================================================
-# 2. Role-Based Permission Classes
-# ============================================================================
-class IsCoopMember(permissions.BasePermission):
-    def has_permission(self, request, view):
-        return bool(request.user and request.user.is_authenticated)
-
-
-class IsRegionalAuditor(permissions.BasePermission):
-    def has_permission(self, request, view):
-        return bool(
-            request.user
-            and request.user.is_authenticated
-            and request.user.role in ("REGIONAL_AUDITOR", "NATIONAL_ADMIN", "AGENT_SERVICE")
-        )
-
-
-class IsNationalAdmin(permissions.BasePermission):
-    def has_permission(self, request, view):
-        return bool(
-            request.user
-            and request.user.is_authenticated
-            and request.user.role == "NATIONAL_ADMIN"
-        )
-
+# JWT views and role permissions now live in security.py (Week 1 step G1).
+# shortcut: this module still targets the Track 1 template models; rewritten in step G2.
+from .security import IsClinicPharmacist, IsNationalAdmin, IsRegionalAuditor
 
 # ============================================================================
 # 3. Model Serializers
