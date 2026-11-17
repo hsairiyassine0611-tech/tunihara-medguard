@@ -1,0 +1,52 @@
+{
+  "info": {
+    "name": "Tunihara-MedGuard REST API",
+    "description": "Run 'Login' first: it stores the JWT in {{token}}. Demo users come from `python manage.py seed_medguard`; their password is DEMO_USER_PASSWORD in your .env (set it as the collection variable `password`).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {"key": "base", "value": "http://localhost:8000"},
+    {"key": "username", "value": "pharmacien_tunis"},
+    {"key": "password", "value": ""},
+    {"key": "token", "value": ""}
+  ],
+  "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{token}}", "type": "string"}]},
+  "item": [
+    {
+      "name": "Login (stores token)",
+      "event": [{"listen": "test", "script": {"exec": ["pm.collectionVariables.set('token', pm.response.json().access);"]}}],
+      "request": {
+        "auth": {"type": "noauth"},
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {"mode": "raw", "raw": "{\"username\": \"{{username}}\", \"password\": \"{{password}}\"}"},
+        "url": "{{base}}/api/auth/login/"
+      }
+    },
+    {"name": "Me", "request": {"method": "GET", "url": "{{base}}/api/auth/me/"}},
+    {"name": "Clinics in Sfax", "request": {"method": "GET", "url": "{{base}}/api/v1/clinics/?governorate=Sfax"}},
+    {"name": "Diabetes medications", "request": {"method": "GET", "url": "{{base}}/api/v1/medications/?therapeutic_class=DIABETES"}},
+    {"name": "Critical stocks (runway < 5 days)", "request": {"method": "GET", "url": "{{base}}/api/v1/stocks/?critical=true"}},
+    {
+      "name": "Dispense (pharmacist)",
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {"mode": "raw", "raw": "{\"medication\": 1, \"units_dispensed\": 2, \"timestamp\": \"2026-11-17T10:00:00+01:00\"}"},
+        "url": "{{base}}/api/v1/dispensations/"
+      }
+    },
+    {"name": "Dispensations since date", "request": {"method": "GET", "url": "{{base}}/api/v1/dispensations/?timestamp__gte=2026-11-01T00:00:00Z"}},
+    {"name": "Critical anomalies (auditor: 200, pharmacist: 403)", "request": {"method": "GET", "url": "{{base}}/api/v1/anomalies/?severity=CRITICAL"}},
+    {
+      "name": "Darja intent (pharmacist, 202)",
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {"mode": "raw", "raw": "{\"text\": \"ma3andich metformine, el stock bech youfa\"}"},
+        "url": "{{base}}/api/v1/darja-intent/"
+      }
+    },
+    {"name": "Approve transfer (admin only)", "request": {"method": "POST", "url": "{{base}}/api/v1/transfer-orders/1/approve/"}}
+  ]
+}

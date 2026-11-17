@@ -1,10 +1,11 @@
 # Direct dependencies. Edit this file, then regenerate the lock:
-#   uv pip compile requirements.in --python-version 3.13 -o requirements.txt
+#   uv pip compile requirements.in --python-version 3.13 --python-platform linux -o requirements.txt
 # Django 6.0 (not 6.1): channels and simplejwt do not declare 6.1 support yet.
 django>=6.0,<6.1
 djangorestframework>=3.16
 djangorestframework-simplejwt>=5.5
 django-cors-headers>=4.4
+django-filter>=25.1
 psycopg[binary]>=3.2
 strawberry-graphql>=0.260
 strawberry-graphql-django>=0.60
