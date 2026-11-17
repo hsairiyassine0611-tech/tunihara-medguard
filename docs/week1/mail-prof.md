@@ -7,7 +7,7 @@ Bonjour Monsieur Bayoudhi,
 
 Veuillez trouver ci-dessous l'état d'avancement de la Week 1 de notre groupe (Track 5 — Tunihara-MedGuard).
 
-**Dépôt GitHub :** [lien du dépôt] (tag `week1`)
+**Code source :** en pièce jointe (`tunihara-medguard-week1.zip`). Lancement : `cp .env.example .env`, compléter les valeurs `change-me`, puis `docker compose up --build` (instructions détaillées en tête du README).
 
 **Réalisé :**
 1. **Socle Django 6 et Docker** : projet construit à partir du template officiel. `docker compose up` lance les 6 services : Django, PostgreSQL 16, Redis 7, Foundry Anvil, Streamlit et n8n. Le Dockerfile est passé en Python 3.13 (Django 6 exige Python ≥ 3.12), et les dépendances sont verrouillées.
