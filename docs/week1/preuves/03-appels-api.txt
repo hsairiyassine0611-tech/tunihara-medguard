@@ -1,0 +1,18 @@
+# Appels réels sur http://localhost:8000 — 2026-11-17 21:43
+## Claims du JWT de pharmacien_tunis (payload décodé, signature non affichée)
+{"token_type": "access", "user_id": "1", "role": "CLINIC_PHARMACIST", "governorate": "Tunis", "clinic_code": "TUN-CNAM-01", "wallet_address": ""}
+
+## Codes HTTP
+anonyme     GET    /api/auth/me/                              -> 401
+pharmacien  GET    /api/auth/me/                              -> 200
+pharmacien  GET    /api/v1/clinics/?governorate=Sfax          -> 200
+pharmacien  GET    /api/v1/stocks/?critical=true              -> 200
+pharmacien  GET    /api/v1/anomalies/                         -> 403
+auditeur    GET    /api/v1/anomalies/                         -> 200
+pharmacien  POST   /api/v1/clinics/                           -> 403
+pharmacien  POST   /api/v1/dispensations/                     -> 201
+pharmacien  POST   /api/v1/dispensations/                     -> 400
+admin       DELETE /api/v1/dispensations/1/                   -> 405
+pharmacien  GET    /api/v1/clinics/?governorate=Paris         -> 400
+pharmacien  POST   /api/v1/darja-intent/                      -> 202
+auditeur    POST   /api/v1/darja-intent/                      -> 403

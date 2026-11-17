@@ -1,0 +1,37 @@
+# pytest — 2026-11-17 21:42
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-9.2.0, pluggy-1.7.0 -- /usr/local/bin/python3.13
+cachedir: .pytest_cache
+django: version: 6.0.10, settings: config.settings (from ini)
+rootdir: /app
+configfile: pytest.ini
+testpaths: backend
+plugins: anyio-4.16.0, langsmith-0.15.0, django-4.14.0
+collecting ... collected 24 items
+
+backend/tunisovereign_core/tests/test_api_rest.py::test_unauthenticated_is_401 PASSED [  4%]
+backend/tunisovereign_core/tests/test_api_rest.py::test_clinics_filter_by_governorate PASSED [  8%]
+backend/tunisovereign_core/tests/test_api_rest.py::test_invalid_filter_value_is_400 PASSED [ 12%]
+backend/tunisovereign_core/tests/test_api_rest.py::test_only_admin_can_create_reference_data PASSED [ 16%]
+backend/tunisovereign_core/tests/test_api_rest.py::test_pharmacist_cannot_read_anomalies_but_auditor_can PASSED [ 20%]
+backend/tunisovereign_core/tests/test_api_rest.py::test_critical_stock_filter_returns_runway_below_5_days PASSED [ 25%]
+backend/tunisovereign_core/tests/test_api_rest.py::test_dispensation_decrements_stock_and_rejects_overselling PASSED [ 29%]
+backend/tunisovereign_core/tests/test_api_rest.py::test_pharmacist_cannot_dispense_for_another_clinic PASSED [ 33%]
+backend/tunisovereign_core/tests/test_api_rest.py::test_dispensations_are_append_only PASSED [ 37%]
+backend/tunisovereign_core/tests/test_api_rest.py::test_transfer_approval_admin_only_and_not_twice PASSED [ 41%]
+backend/tunisovereign_core/tests/test_api_rest.py::test_darja_intent_queues_an_agent_run PASSED [ 45%]
+backend/tunisovereign_core/tests/test_api_rest.py::test_anomaly_filters_by_severity PASSED [ 50%]
+backend/tunisovereign_core/tests/test_models.py::test_runway_days_uses_14_day_average PASSED [ 54%]
+backend/tunisovereign_core/tests/test_models.py::test_cnam_id_is_hashed_not_stored PASSED [ 58%]
+backend/tunisovereign_core/tests/test_models.py::test_transfer_to_same_clinic_is_rejected PASSED [ 62%]
+backend/tunisovereign_core/tests/test_models.py::test_seed_is_idempotent_and_creates_one_user_per_role PASSED [ 66%]
+backend/tunisovereign_core/tests/test_security.py::test_register_always_creates_a_pharmacist PASSED [ 70%]
+backend/tunisovereign_core/tests/test_security.py::test_register_rejects_weak_password_and_bad_wallet PASSED [ 75%]
+backend/tunisovereign_core/tests/test_security.py::test_login_token_carries_role_claims_and_refresh_works PASSED [ 79%]
+backend/tunisovereign_core/tests/test_security.py::test_wrong_password_is_401 PASSED [ 83%]
+backend/tunisovereign_core/tests/test_security.py::test_me_requires_a_token PASSED [ 87%]
+backend/tunisovereign_core/tests/test_security.py::test_role_permissions_matrix[IsClinicPharmacist-allowed0] PASSED [ 91%]
+backend/tunisovereign_core/tests/test_security.py::test_role_permissions_matrix[IsRegionalAuditor-allowed1] PASSED [ 95%]
+backend/tunisovereign_core/tests/test_security.py::test_role_permissions_matrix[IsNationalAdmin-allowed2] PASSED [100%]
+
+======================== 24 passed in 82.70s (0:01:22) =========================

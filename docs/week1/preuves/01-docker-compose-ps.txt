@@ -1,0 +1,8 @@
+# docker compose ps — 2026-11-17 21:42
+SERVICE            IMAGE                               STATE     PORTS
+anvil-blockchain   ghcr.io/foundry-rs/foundry:latest   running   0.0.0.0:8545->8545/tcp, [::]:8545->8545/tcp
+dashboard          tunihara-medguard-dashboard         running   0.0.0.0:8501->8501/tcp, [::]:8501->8501/tcp
+db                 postgres:16-alpine                  running   0.0.0.0:5432->5432/tcp, [::]:5432->5432/tcp
+n8n-boundary       docker.n8n.io/n8nio/n8n:2.48.4      running   0.0.0.0:5678->5678/tcp, [::]:5678->5678/tcp
+redis              redis:7-alpine                      running   0.0.0.0:6379->6379/tcp, [::]:6379->6379/tcp
+web                tunihara-medguard-web               running   0.0.0.0:8000->8000/tcp, [::]:8000->8000/tcp

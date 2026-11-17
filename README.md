@@ -1,3 +1,37 @@
+# 🇹🇳 Tunihara-MedGuard — Track 5 (DS2 2026–2027)
+
+> Predictive CNAM Chronic-Care Medication Guard & Epidemiological Shortage Forecaster, construit sur le template officiel TuniSovereign-AI (section originale plus bas).
+
+## ▶️ Lancer le projet
+
+1. `cp .env.example .env`, puis remplacer chaque `change-me` (clé Django, mot de passe Postgres, `DEMO_USER_PASSWORD`, `CNAM_ID_PEPPER`).
+2. `docker compose up --build` (Django :8000, PostgreSQL, Redis, Anvil :8545, Streamlit :8501, n8n :5678).
+3. `docker compose exec web python manage.py seed_medguard` : 12 cliniques, 8 médicaments chroniques, 96 stocks, 60 patients, 1 utilisateur de démo par rôle (`pharmacien_tunis`, `auditeur_sfax`, `admin_national`, `agent_service`, mot de passe = `DEMO_USER_PASSWORD`).
+4. Tests : `docker compose exec web pytest -q`.
+5. API : importer `docs/postman/tunihara-medguard.postman_collection.json` dans Postman.
+
+## ✅ État Week 1 (17 novembre 2026)
+
+| Étape | État | Preuve |
+|---|---|---|
+| Socle Django 6 + Docker Compose (Python 3.13, dépendances verrouillées) | ✅ | `docs/week1/preuves/01-docker-compose-ps.txt` |
+| 11 modèles Track 5 (TextChoices, index Meta, contraintes) + admin + données de démo | ✅ | `docs/uml/class-diagram.md` |
+| UML classes et séquence | ✅ (Mermaid) | `docs/uml/` |
+| JWT register / login / refresh / me, claims rôle-gouvernorat-clinique-wallet, 3 permissions par rôle | ✅ | `docs/week1/preuves/03-appels-api.txt` |
+| API REST `/api/v1/` : 8 ressources, filtres, pagination, validation, codes 201/400/401/403/405/409 | ✅ | `docs/week1/preuves/03-appels-api.txt` |
+| 24 tests pytest | ✅ | `docs/week1/preuves/02-pytest.txt` |
+| GraphQL Strawberry + DataLoader | ⏳ jeudi 19/11 | — |
+| Service gRPC proto3 Track 5 + simulateur | ⏳ jeudi 19/11 | — |
+
+### Écarts corrigés par rapport au template
+
+- `Dockerfile` en Python 3.11 alors que Django 6 exige ≥ 3.12 → Python 3.13.
+- `requirements.txt` sans versions : `mcp>=1.1.0` installait la 2.x, où `mcp.server.fastmcp` n'existe plus → versions verrouillées (`mcp` 1.30.0).
+- Aucun projet Django (`manage.py`, `settings`, `urls`) → créé ; secrets lus depuis `.env` (plus de `.env.example` dans la compose).
+- Agent, client Web3 et schéma GraphQL du template simulés (pas de LangGraph, `tx_hash` fabriqué, données GraphQL en dur) → remplacés aux semaines 1 à 3.
+
+---
+
 # 🇹🇳 TuniSovereign-AI: Multi-Protocol Django 6, Agentic Swarms, MCP & Zero-Knowledge Blockchain Starter Template
 
 > **Official DS2 Capstone Starter Template (Academic Year 2026–2027)**  
