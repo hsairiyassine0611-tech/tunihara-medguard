@@ -1,0 +1,34 @@
+# Direct dependencies. Edit this file, then regenerate the lock:
+#   uv pip compile requirements.in --python-version 3.13 -o requirements.txt
+# Django 6.0 (not 6.1): channels and simplejwt do not declare 6.1 support yet.
+django>=6.0,<6.1
+djangorestframework>=3.16
+djangorestframework-simplejwt>=5.5
+django-cors-headers>=4.4
+psycopg[binary]>=3.2
+strawberry-graphql>=0.260
+strawberry-graphql-django>=0.60
+channels>=4.2
+daphne>=4.1
+channels-redis>=4.2
+celery[redis]>=5.4
+grpcio>=1.70
+grpcio-tools>=1.70
+protobuf>=5.29
+scikit-learn>=1.6
+numpy>=2.0
+pandas>=2.2
+langgraph>=1.0
+langgraph-checkpoint-postgres>=3.0
+langchain-core>=1.0
+langchain-groq>=1.0
+# mcp 2.x renamed FastMCP to MCPServer: the template's `mcp.server.fastmcp` import needs 1.x.
+mcp>=1.30,<2
+pydantic>=2.9
+web3>=7.3
+py-solc-x>=2.0
+streamlit>=1.40
+plotly>=5.24
+requests>=2.32
+pytest>=8.3
+pytest-django>=4.9

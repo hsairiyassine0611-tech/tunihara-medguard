@@ -1,19 +1,40 @@
-version: '3.9'
-
 services:
   db:
     image: postgres:16-alpine
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-tunisovereign_db}
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
     ports:
       - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-tunisovereign_db}"]
+      interval: 3s
+      retries: 20
 
   redis:
     image: redis:7-alpine
     ports:
       - "6379:6379"
+
+  web:
+    build: .
+    command: sh -c "python manage.py migrate --noinput && python manage.py runserver 0.0.0.0:8000"
+    env_file: .env
+    environment:
+      POSTGRES_HOST: db
+      REDIS_URL: redis://redis:6379/0
+    volumes:
+      - .:/app  # live code reload during development
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
 
   anvil-blockchain:
     image: ghcr.io/foundry-rs/foundry:latest
@@ -24,17 +45,15 @@ services:
   dashboard:
     build: .
     command: streamlit run dashboard/streamlit_command_center.py --server.port 8501 --server.address 0.0.0.0
-    env_file:
-      - .env.example
+    env_file: .env
     ports:
       - "8501:8501"
     depends_on:
-      - db
-      - redis
+      - web
       - anvil-blockchain
 
   n8n-boundary:
-    image: docker.n8n.io/n8nio/n8n:latest
+    image: docker.n8n.io/n8nio/n8n:2.48.4
     environment:
       - N8N_PORT=5678
       - GENERIC_TIMEZONE=Africa/Tunis
@@ -42,3 +61,6 @@ services:
       - "5678:5678"
     volumes:
       - ./workflows:/home/node/.n8n/workflows
+
+volumes:
+  pgdata:
