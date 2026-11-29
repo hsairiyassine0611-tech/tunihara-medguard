@@ -70,8 +70,25 @@ REDIS_URL = os.environ.get("REDIS_URL", "redis://localhost:6379/0")
 CHANNEL_LAYERS = {
     "default": {
         "BACKEND": "channels_redis.core.RedisChannelLayer",
-        "CONFIG": {"hosts": [REDIS_URL]},
+        # Redis = « boîte aux lettres » du temps réel (T02, events.py).
+        # socket_timeout (30 s) doit dépasser l'attente bloquante de channels_redis (5 s) :
+        # sinon redis-py 8 coupe la lecture pendant qu'un flux /events/ attend simplement
+        # la prochaine alerte, et le flux plante (bug réel corrigé).
+        "CONFIG": {"hosts": [{"address": REDIS_URL, "socket_timeout": 30}]},
     }
+}
+
+# Celery (T02, config/celery.py) : travail en arrière-plan.
+#   CELERY_BROKER_URL    : Redis sert de file d'attente entre Django et l'ouvrier (celery-worker).
+#   CELERY_BEAT_SCHEDULE : l'horloge (celery-beat) lance l'audit des stocks critiques (tasks.py)
+#                          toutes les heures ; réglable par STOCK_AUDIT_INTERVAL_SECONDS dans .env.
+CELERY_BROKER_URL = REDIS_URL
+CELERY_TIMEZONE = "Africa/Tunis"
+CELERY_BEAT_SCHEDULE = {
+    "scheduled-stock-audit": {
+        "task": "backend.tunisovereign_core.tasks.scheduled_stock_audit",
+        "schedule": float(os.environ.get("STOCK_AUDIT_INTERVAL_SECONDS", "3600")),
+    },
 }
 
 AUTH_USER_MODEL = "tunisovereign_core.StakeholderUser"

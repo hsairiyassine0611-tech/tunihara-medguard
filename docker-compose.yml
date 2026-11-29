@@ -8,7 +8,9 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
     ports:
-      - "5432:5432"
+      # Port 5433 côté PC (5432 peut être pris par un PostgreSQL installé sur Windows) ;
+      # à l'intérieur de Docker, les services parlent toujours à db:5432.
+      - "${POSTGRES_HOST_PORT:-5433}:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-tunisovereign_db}"]
       interval: 3s
@@ -25,7 +27,10 @@ services:
     env_file: .env
     environment:
       POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"  # port interne Docker (le .env peut contenir 5433, pour le PC)
       REDIS_URL: redis://redis:6379/0
+      # « web » : nom sous lequel le dashboard (T03) appelle Django à l'intérieur de Docker.
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,web
     volumes:
       - .:/app  # live code reload during development
     ports:
@@ -35,6 +40,41 @@ services:
         condition: service_healthy
       redis:
         condition: service_started
+
+  # T02 — l'« ouvrier » Celery : exécute en arrière-plan les tâches déposées dans Redis
+  # (audit des stocks critiques, puis calcul ML de P3 et agent IA de P4). Même code (volume)
+  # et même base que « web ». Voir config/celery.py et backend/tunisovereign_core/tasks.py.
+  celery-worker:
+    build: .
+    command: celery -A config worker -l info
+    env_file: .env
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      REDIS_URL: redis://redis:6379/0
+    volumes:
+      - .:/app
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+  # T02 — l'« horloge » Celery : dépose l'audit des stocks critiques dans Redis à intervalle
+  # régulier (settings.CELERY_BEAT_SCHEDULE, toutes les heures) ; celery-worker l'exécute.
+  celery-beat:
+    build: .
+    command: celery -A config beat -l info --schedule /tmp/celerybeat-schedule
+    env_file: .env
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      REDIS_URL: redis://redis:6379/0
+    volumes:
+      - .:/app
+    depends_on:
+      - redis
+      - celery-worker
 
   anvil-blockchain:
     image: ghcr.io/foundry-rs/foundry:latest
@@ -46,6 +86,13 @@ services:
     build: .
     command: streamlit run dashboard/streamlit_command_center.py --server.port 8501 --server.address 0.0.0.0
     env_file: .env
+    environment:
+      # T03 : adresse de Django vue depuis l'intérieur de Docker (nom du service « web »).
+      MEDGUARD_API_URL: http://web:8000
+      # T03 : nœud blockchain vu depuis Docker (le .env contient localhost:8545, pour le PC).
+      WEB3_RPC_URL: http://anvil-blockchain:8545
+    volumes:
+      - .:/app  # le dashboard se recharge tout seul quand le code change
     ports:
       - "8501:8501"
     depends_on:
