@@ -5,10 +5,24 @@
 ## ▶️ Lancer le projet
 
 1. `cp .env.example .env`, puis remplacer chaque `change-me` (clé Django, mot de passe Postgres, `DEMO_USER_PASSWORD`, `CNAM_ID_PEPPER`).
-2. `docker compose up --build` (Django :8000, PostgreSQL, Redis, Anvil :8545, Streamlit :8501, n8n :5678).
+2. `docker compose up --build` : lance les 8 services (voir le tableau ci-dessous).
 3. `docker compose exec web python manage.py seed_medguard` : 12 cliniques, 8 médicaments chroniques, 96 stocks, 60 patients, 1 utilisateur de démo par rôle (`pharmacien_tunis`, `auditeur_sfax`, `admin_national`, `agent_service`, mot de passe = `DEMO_USER_PASSWORD`).
-4. Tests : `docker compose exec web pytest -q`.
-5. API : importer `docs/postman/tunihara-medguard.postman_collection.json` dans Postman.
+4. Tests : `docker compose exec web pytest -q` (40 tests).
+5. API : importer `docs/postman/tunihara-medguard.postman_collection.json` dans Postman ou Bruno.
+
+### Services et adresses
+
+| Service | Adresse | Rôle |
+|---|---|---|
+| `web` | http://localhost:8000 | Django : API REST `/api/v1/`, JWT `/api/auth/`, admin `/admin/` |
+| `web` | http://localhost:8000/graphql/ | API GraphQL imbriquée (T01), token JWT obligatoire |
+| `web` | http://localhost:8000/events/ | flux temps réel SSE des alertes, décisions de l'agent et reçus (T02) |
+| `dashboard` | http://localhost:8501 | centre de pilotage Streamlit (T03), connexion avec un compte de démo |
+| `db` | localhost:**5433** | PostgreSQL 16 (port 5433 côté PC, pour éviter un conflit avec un PostgreSQL déjà installé) |
+| `redis` | localhost:6379 | boîte aux lettres du temps réel et file d'attente de Celery |
+| `celery-worker` / `celery-beat` | — | travail en arrière-plan : audit horaire des stocks à moins de 5 jours (T02) |
+| `anvil-blockchain` | http://localhost:8545 | blockchain locale (chain ID 31337) |
+| `n8n-boundary` | http://localhost:5678 | automatisation des alertes |
 
 ## ✅ État Week 1 (17 novembre 2026)
 
@@ -20,7 +34,7 @@
 | JWT register / login / refresh / me, claims rôle-gouvernorat-clinique-wallet, 3 permissions par rôle | ✅ | `docs/week1/preuves/03-appels-api.txt` |
 | API REST `/api/v1/` : 8 ressources, filtres, pagination, validation, codes 201/400/401/403/405/409 | ✅ | `docs/week1/preuves/03-appels-api.txt` |
 | 24 tests pytest | ✅ | `docs/week1/preuves/02-pytest.txt` |
-| GraphQL Strawberry + DataLoader | ⏳ jeudi 19/11 | — |
+| GraphQL Strawberry + DataLoader (T01) | ✅ 27/11 | `backend/tunisovereign_core/tests/test_graphql.py` (test anti-N+1 : 4 requêtes SQL pour 12 cliniques) |
 | Service gRPC proto3 Track 5 + simulateur | ⏳ jeudi 19/11 | — |
 
 ### Écarts corrigés par rapport au template
@@ -29,6 +43,16 @@
 - `requirements.txt` sans versions : `mcp>=1.1.0` installait la 2.x, où `mcp.server.fastmcp` n'existe plus → versions verrouillées (`mcp` 1.30.0).
 - Aucun projet Django (`manage.py`, `settings`, `urls`) → créé ; secrets lus depuis `.env` (plus de `.env.example` dans la compose).
 - Agent, client Web3 et schéma GraphQL du template simulés (pas de LangGraph, `tx_hash` fabriqué, données GraphQL en dur) → remplacés aux semaines 1 à 3.
+
+## ✅ Travail de P1 — GraphQL, temps réel et dashboard (T01 à T03)
+
+| Tâche | Ce qui est fait | Comment le tester |
+|---|---|---|
+| **T01** GraphQL | `/graphql/` : clinique → stocks → médicament, et clinique → alertes → agent → reçu blockchain / transfert, en une seule requête. Optimiseur anti-N+1 (4 requêtes SQL pour 12 cliniques et 96 stocks). Même JWT et mêmes rôles que le REST ; les patients ne sont pas exposés. | Ouvrir http://localhost:8000/graphql/ (sans token, la requête est refusée) ; avec Bruno ou Postman, faire le login puis envoyer une requête GraphQL. |
+| **T02** Temps réel | Chaque nouvelle alerte, décision de l'agent ou preuve blockchain est poussée sur `/events/` au format `{"type": "anomaly" \| "agent" \| "receipt", "id": ...}`. Celery vérifie toutes les heures les stocks à moins de 5 jours. | Ouvrir http://localhost:8000/events/ dans un navigateur, puis créer une alerte dans l'admin : elle apparaît immédiatement. |
+| **T03** Dashboard | http://localhost:8501 : connexion JWT, carte des gouvernorats, stocks par clinique, alertes ML, inspecteur de l'agent, vérificateur de `tx_hash` sur Anvil, mise à jour automatique. | Se connecter avec `auditeur_sfax` (tout est visible) ou `pharmacien_tunis` (les alertes sont réservées). |
+
+Fichiers principaux : `backend/tunisovereign_core/schema_graphql.py`, `graphql_view.py`, `events.py`, `tasks.py`, `config/asgi.py`, `config/celery.py`, `dashboard/streamlit_command_center.py`. Chaque fichier commence par un commentaire en français qui explique son rôle.
 
 ---
 
