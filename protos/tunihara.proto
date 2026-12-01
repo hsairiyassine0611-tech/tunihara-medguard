@@ -1,0 +1,42 @@
+syntax = "proto3";
+
+package medguard.v1;
+
+// Ingestion des dispensations de médicaments chroniques (Track 5 - Tunihara-MedGuard).
+// Aucune donnée patient ni diagnostic : clinique, médicament, quantité, date, signature.
+
+message DispensationPacket {
+    string clinic_code = 1;
+    string medication_code = 2;
+    int32 units_dispensed = 3;
+    string iso_timestamp = 4;
+    string signature_hmac = 5;
+}
+
+message IngestAck {
+    int32 accepted_count = 1;
+    int32 rejected_count = 2;
+    string message = 3;
+    string agent_thread_id = 4;
+    bool anomaly_triggered = 5;   // ajouté : renseigné par T14/T16 via on_batch_done
+}
+
+message ClinicShortageRequest {
+    string clinic_code = 1;
+    string medication_code = 2;
+}
+
+message ClinicShortageResponse {
+    string severity = 1;
+    double stock_runway_days = 2;
+    string message = 3;
+    int32 current_stock = 4;      // ajouté
+}
+
+service MedGuardService {
+    rpc StreamDispensation(stream DispensationPacket)
+        returns (IngestAck);
+
+    rpc EvaluateClinicShortage(ClinicShortageRequest)
+        returns (ClinicShortageResponse);
+}
