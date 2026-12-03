@@ -1,25 +1,30 @@
-﻿"""Simulateur réaliste (T13) : rythmes temporels tunisiens, anomalies étiquetées et export CSV."""
+﻿"""Simulateur réaliste (T13) : rythmes temporels tunisiens, anomalies étiquetées et export CSV.
+
+Deux modes :
+  - scenario (défaut, T13 v2) : plusieurs semaines de dispensations par (clinique, médicament),
+    avec ramadan, hiver grippal, rythme de la semaine, et des anomalies qui ressemblent à leur type.
+    C'est ce mode qui sert au détecteur T14 (moyenne mobile 14 j) et à l'évaluation T15.
+  - events (mode d'origine) : N paquets indépendants, utile pour un test de charge rapide.
+
+Exemples :
+  python -m simulator.realistic_simulator --dry-run                          # CSV seulement
+  python -m simulator.realistic_simulator --from-db --days 30 --end-today    # envoi gRPC
+  python -m simulator.realistic_simulator --mode events --from-db --count 1000 --bad 5
+Reproductibilité : mêmes --seed, --start et --days => mêmes données et mêmes étiquettes.
+"""
 import argparse
 import csv
 import math
 import os
 import random
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-import grpc
+from simulator import scenario as sc
 
-from grpc_service import hmac_utils
-from grpc_service import tunihara_pb2 as pb2
-from grpc_service import tunihara_pb2_grpc as pb2_grpc
-
-
-ANOMALY_TYPES = (
-    "EPIDEMIC_SURGE",
-    "HOARDING",
-    "DUPLICATE_PRESCRIPTION",
-    "STOCKOUT_RISK",
-)
+ANOMALY_TYPES = sc.ANOMALY_TYPES
+# Date de départ FIXE du mode « events » : avant, datetime.now() rendait chaque exécution différente.
+EVENTS_DEFAULT_START = datetime(2026, 11, 2, 7, 30, tzinfo=timezone.utc)
 
 
 def time_factor(dt: datetime, ramadan: bool = False, flu_season: bool = False) -> float:
@@ -60,9 +65,9 @@ def build_dataset(
     flu_season: bool = False,
     start_dt: datetime | None = None,
 ):
-    """Génère `count` événements simulés avec étiquettes de vérité terrain."""
+    """Mode « events » : génère `count` événements simulés avec étiquettes de vérité terrain."""
     rng = random.Random(seed)
-    base_dt = start_dt or datetime.now(timezone.utc) - timedelta(hours=max(1, count // 20))
+    base_dt = start_dt or EVENTS_DEFAULT_START
     step_minutes = max(1, (24 * 60) // max(1, min(count, 288)))
 
     rows = []
@@ -131,11 +136,28 @@ def write_labels_csv(rows: list[dict], csv_path: Path) -> None:
         writer.writerows(rows)
 
 
-def rows_to_packets(rows: list[dict], secret: str):
-    for row in rows:
+def write_csv(rows: list[dict], csv_path: Path) -> None:
+    """Écrit une liste de dicts (toutes les clés de la 1re ligne) en CSV UTF-8."""
+    csv_path.parent.mkdir(parents=True, exist_ok=True)
+    with csv_path.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=list(rows[0]) if rows else [])
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def rows_to_packets(rows: list[dict], secret, bad: int = 0):
+    """Transforme des lignes en paquets protobuf signés. Les `bad` premiers ont une signature fausse.
+
+    Le mode « events » marque déjà ses lignes avec `bad_signature` ; le mode scénario utilise `bad`.
+    """
+    from grpc_service import hmac_utils
+    from grpc_service import tunihara_pb2 as pb2   # stubs générés : python scripts/gen_proto.py
+
+    for idx, row in enumerate(rows):
+        forged = row.get("bad_signature", 0) or idx < bad
         sig = (
             "0" * 64
-            if row["bad_signature"]
+            if forged
             else hmac_utils.sign(
                 secret,
                 row["clinic_code"],
@@ -161,22 +183,80 @@ def codes_from_db():
     return DjangoRepository().list_codes()
 
 
-def main():
-    p = argparse.ArgumentParser(description="Simulateur réaliste T13 pour Tunihara-MedGuard")
-    p.add_argument("--target", default=os.environ.get("GRPC_TARGET", "localhost:50051"))
-    p.add_argument("--clinics", default="")
-    p.add_argument("--meds", default="")
-    p.add_argument("--from-db", action="store_true", help="lit les codes clinique/médicament en base")
-    p.add_argument("--count", type=int, default=200)
-    p.add_argument("--anomaly-rate", type=float, default=0.15, help="proportion d'événements anormaux (0.0 à 1.0)")
-    p.add_argument("--bad", type=int, default=0, help="nombre de premiers paquets à signature fausse")
-    p.add_argument("--seed", type=int, default=42)
-    p.add_argument("--ramadan", action="store_true")
-    p.add_argument("--flu-season", action="store_true")
-    p.add_argument("--csv-out", default="simulator/output/t13_labels.csv")
-    p.add_argument("--dry-run", action="store_true", help="génère le CSV sans envoyer au serveur gRPC")
-    a = p.parse_args()
+def scenario_inputs_from_db():
+    """Cliniques (code, gouvernorat), médicaments (code, classe) et moyennes réelles de la base de démo."""
+    os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
+    import django
+    django.setup()
+    from grpc_service.repository import _model
+    clinics = tuple(_model("Clinic").objects.order_by("code").values_list("code", "governorate"))
+    meds = tuple(_model("Medication").objects.order_by("code").values_list("code", "therapeutic_class"))
+    base = {
+        (c, m): avg
+        for c, m, avg in _model("MedicationStock").objects.values_list(
+            "clinic__code", "medication__code", "avg_daily_dispensation_14d")
+        if avg and avg > 0
+    }
+    return clinics, meds, base
 
+
+def send(rows: list[dict], target: str, bad: int = 0):
+    import grpc
+    from grpc_service import hmac_utils
+    from grpc_service import tunihara_pb2_grpc as pb2_grpc
+
+    secret = hmac_utils.get_secret()
+    with grpc.insecure_channel(target) as channel:
+        stub = pb2_grpc.MedGuardServiceStub(channel)
+        return stub.StreamDispensation(rows_to_packets(rows, secret, bad=bad))
+
+
+def print_ack(ack):
+    print(
+        f"acceptés={ack.accepted_count} rejetés={ack.rejected_count} message={ack.message!r} "
+        f"anomalie={ack.anomaly_triggered} thread_id={ack.agent_thread_id!r}"
+    )
+
+
+def _filter(items, wanted: str):
+    if not wanted:
+        return tuple(items)
+    keep = set(wanted.split(","))
+    return tuple(i for i in items if i[0] in keep)
+
+
+def run_scenario(a) -> None:
+    if a.from_db:
+        clinics, meds, base = scenario_inputs_from_db()
+    else:
+        clinics, meds, base = sc.DEFAULT_CLINICS, sc.DEFAULT_MEDICATIONS, {}
+    clinics, meds = _filter(clinics, a.clinics), _filter(meds, a.meds)
+    if not clinics or not meds:
+        raise SystemExit("Aucune clinique ou aucun médicament retenu (vérifie --clinics / --meds).")
+
+    start = date.fromisoformat(a.start) if a.start else sc.DEFAULT_START
+    if a.end_today:
+        start = date.today() - timedelta(days=a.days - 1)
+    cfg = sc.ScenarioConfig(seed=a.seed, start=start, days=a.days, clinics=clinics,
+                            medications=meds, warmup_days=min(a.warmup, a.days), base_daily=base)
+    scenario = sc.build_scenario(cfg)
+
+    out = Path(a.csv_out)
+    events_csv = out.with_name(out.stem + "_events.csv")
+    daily_csv = out.with_name(out.stem + "_daily_labels.csv")
+    write_csv(scenario.events, events_csv)
+    write_csv(scenario.daily, daily_csv)
+    counts = sc.label_counts(scenario)
+    print(f"Scénario seed={a.seed} du {start} sur {a.days} j : {len(clinics)} cliniques x {len(meds)} médicaments")
+    print(f"  {len(scenario.events)} dispensations -> {events_csv}")
+    print(f"  {len(scenario.daily)} jours étiquetés -> {daily_csv}")
+    print("  étiquettes : " + ", ".join(f"{k}={v}" for k, v in sorted(counts.items())))
+
+    if not a.dry_run:
+        print_ack(send(scenario.events, a.target, bad=a.bad))
+
+
+def run_events(a) -> None:
     clinics, meds = codes_from_db() if a.from_db else (a.clinics.split(","), a.meds.split(","))
     if not clinics or not meds or "" in clinics + meds:
         raise SystemExit("Donne --clinics et --meds, ou utilise --from-db.")
@@ -196,17 +276,34 @@ def main():
     anomaly_total = sum(r["is_anomaly"] for r in rows)
     print(f"CSV généré : {csv_path} ({len(rows)} lignes, {anomaly_total} anomalies injectées, seed={a.seed})")
 
-    if a.dry_run:
-        return
+    if not a.dry_run:
+        print_ack(send(rows, a.target))
 
-    secret = hmac_utils.get_secret()
-    with grpc.insecure_channel(a.target) as channel:
-        stub = pb2_grpc.MedGuardServiceStub(channel)
-        ack = stub.StreamDispensation(rows_to_packets(rows, secret))
-    print(
-        f"acceptés={ack.accepted_count} rejetés={ack.rejected_count} message={ack.message!r} "
-        f"anomalie={ack.anomaly_triggered} thread_id={ack.agent_thread_id!r}"
-    )
+
+def main():
+    p = argparse.ArgumentParser(description="Simulateur réaliste T13 pour Tunihara-MedGuard")
+    p.add_argument("--mode", choices=("scenario", "events"), default="scenario")
+    p.add_argument("--target", default=os.environ.get("GRPC_TARGET", "localhost:50051"))
+    p.add_argument("--clinics", default="", help="codes séparés par des virgules (filtre en mode scénario)")
+    p.add_argument("--meds", default="", help="codes séparés par des virgules (filtre en mode scénario)")
+    p.add_argument("--from-db", action="store_true", help="lit les codes clinique/médicament en base")
+    p.add_argument("--seed", type=int, default=42)
+    p.add_argument("--bad", type=int, default=0, help="nombre de premiers paquets à signature fausse")
+    p.add_argument("--csv-out", default="simulator/output/t13_labels.csv")
+    p.add_argument("--dry-run", action="store_true", help="génère le CSV sans envoyer au serveur gRPC")
+    # mode scénario
+    p.add_argument("--start", default="", help=f"premier jour AAAA-MM-JJ (défaut {sc.DEFAULT_START})")
+    p.add_argument("--days", type=int, default=120)
+    p.add_argument("--warmup", type=int, default=21, help="jours d'historique sans anomalie")
+    p.add_argument("--end-today", action="store_true", help="le scénario se termine aujourd'hui (démo live)")
+    # mode events
+    p.add_argument("--count", type=int, default=200)
+    p.add_argument("--anomaly-rate", type=float, default=0.15, help="proportion d'événements anormaux (0.0 à 1.0)")
+    p.add_argument("--ramadan", action="store_true")
+    p.add_argument("--flu-season", action="store_true")
+    a = p.parse_args()
+
+    run_scenario(a) if a.mode == "scenario" else run_events(a)
 
 
 if __name__ == "__main__":
