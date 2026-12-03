@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="296" height="286" font-family="Segoe UI, Arial, sans-serif" font-size="12">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="148.0" y="22" text-anchor="middle" font-size="15" font-weight="600">IsolationForest</text>
+<text x="198.0" y="44" text-anchor="middle" fill="#555">Prédit</text>
+<text x="16" y="148.0" fill="#555" transform="rotate(-90 16 148.0)" text-anchor="middle">Réel</text>
+<text x="159.0" y="62" text-anchor="middle">Normal</text>
+<text x="237.0" y="62" text-anchor="middle">Anomalie</text>
+<text x="112" y="113.0" text-anchor="end">Normal</text>
+<rect x="120" y="70" width="76" height="76" fill="rgb(31,119,180)"/>
+<text x="159.0" y="109.0" text-anchor="middle" fill="#ffffff" font-size="15" font-weight="600">9392</text>
+<text x="159.0" y="125.0" text-anchor="middle" fill="#ffffff" font-size="10">100%</text>
+<rect x="198" y="70" width="76" height="76" fill="rgb(251,238,227)"/>
+<text x="237.0" y="109.0" text-anchor="middle" fill="#222222" font-size="15" font-weight="600">44</text>
+<text x="237.0" y="125.0" text-anchor="middle" fill="#222222" font-size="10">0%</text>
+<text x="112" y="191.0" text-anchor="end">Anomalie</text>
+<rect x="120" y="148" width="76" height="76" fill="rgb(246,210,181)"/>
+<text x="159.0" y="187.0" text-anchor="middle" fill="#222222" font-size="15" font-weight="600">16</text>
+<text x="159.0" y="203.0" text-anchor="middle" fill="#222222" font-size="10">24%</text>
+<rect x="198" y="148" width="76" height="76" fill="rgb(77,147,195)"/>
+<text x="237.0" y="187.0" text-anchor="middle" fill="#ffffff" font-size="15" font-weight="600">52</text>
+<text x="237.0" y="203.0" text-anchor="middle" fill="#ffffff" font-size="10">76%</text>
+<text x="120" y="272" fill="#777" font-size="10">Pourcentages : part de chaque ligne (classe réelle).</text></svg>

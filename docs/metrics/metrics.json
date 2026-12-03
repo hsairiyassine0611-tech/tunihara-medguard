@@ -1,0 +1,200 @@
+{
+  "config": {
+    "seed": 42,
+    "start": "2026-01-05",
+    "days": 120,
+    "warmup_days": 21,
+    "surge_episodes": 5,
+    "hoarding_episodes": 10,
+    "duplicate_days": 14,
+    "stockout_episodes": 10,
+    "base_daily_range": "(8.0, 40.0)"
+  },
+  "contamination": 0.01,
+  "evaluated_days": 9504,
+  "true_anomalies": 68,
+  "label_counts": {
+    "NONE": 9436,
+    "EPIDEMIC_SURGE": 26,
+    "HOARDING": 18,
+    "DUPLICATE_PRESCRIPTION": 14,
+    "STOCKOUT_RISK": 10
+  },
+  "binary": {
+    "zscore": {
+      "precision": 0.7344,
+      "recall": 0.6912,
+      "f1": 0.7121,
+      "tp": 47,
+      "fp": 17,
+      "fn": 21,
+      "tn": 9419
+    },
+    "iforest": {
+      "precision": 0.5417,
+      "recall": 0.7647,
+      "f1": 0.6341,
+      "tp": 52,
+      "fp": 44,
+      "fn": 16,
+      "tn": 9392
+    },
+    "rules": {
+      "precision": 0.7528,
+      "recall": 0.9853,
+      "f1": 0.8535,
+      "tp": 67,
+      "fp": 22,
+      "fn": 1,
+      "tn": 9414
+    }
+  },
+  "per_type_rules": {
+    "EPIDEMIC_SURGE": {
+      "precision": 1.0,
+      "recall": 0.9615,
+      "f1": 0.9804,
+      "support": 26
+    },
+    "HOARDING": {
+      "precision": 0.5143,
+      "recall": 1.0,
+      "f1": 0.6792,
+      "support": 18
+    },
+    "DUPLICATE_PRESCRIPTION": {
+      "precision": 0.875,
+      "recall": 1.0,
+      "f1": 0.9333,
+      "support": 14
+    },
+    "STOCKOUT_RISK": {
+      "precision": 0.7692,
+      "recall": 1.0,
+      "f1": 0.8696,
+      "support": 10
+    }
+  },
+  "macro_rules": {
+    "precision": 0.7896,
+    "recall": 0.9904,
+    "f1": 0.8656
+  },
+  "detection_rate_by_true_type": {
+    "EPIDEMIC_SURGE": {
+      "zscore": 0.9615,
+      "iforest": 1.0,
+      "rules": 0.9615
+    },
+    "HOARDING": {
+      "zscore": 1.0,
+      "iforest": 1.0,
+      "rules": 1.0
+    },
+    "DUPLICATE_PRESCRIPTION": {
+      "zscore": 0.2857,
+      "iforest": 0.5714,
+      "rules": 1.0
+    },
+    "STOCKOUT_RISK": {
+      "zscore": 0.0,
+      "iforest": 0.0,
+      "rules": 1.0
+    }
+  },
+  "confusion_rules": [
+    [
+      9414,
+      0,
+      17,
+      2,
+      3
+    ],
+    [
+      1,
+      25,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      18,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      14,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      10
+    ]
+  ],
+  "confusion_zscore": [
+    [
+      9419,
+      17
+    ],
+    [
+      21,
+      47
+    ]
+  ],
+  "confusion_iforest": [
+    [
+      9392,
+      44
+    ],
+    [
+      16,
+      52
+    ]
+  ],
+  "iforest_sensitivity": {
+    "0.005": {
+      "precision": 0.9583,
+      "recall": 0.6765,
+      "f1": 0.7931,
+      "tp": 46,
+      "fp": 2,
+      "fn": 22,
+      "tn": 9434
+    },
+    "0.01": {
+      "precision": 0.5417,
+      "recall": 0.7647,
+      "f1": 0.6341,
+      "tp": 52,
+      "fp": 44,
+      "fn": 16,
+      "tn": 9392
+    },
+    "0.02": {
+      "precision": 0.2775,
+      "recall": 0.7794,
+      "f1": 0.4093,
+      "tp": 53,
+      "fp": 138,
+      "fn": 15,
+      "tn": 9298
+    },
+    "0.04": {
+      "precision": 0.1417,
+      "recall": 0.7941,
+      "f1": 0.2405,
+      "tp": 54,
+      "fp": 327,
+      "fn": 14,
+      "tn": 9109
+    }
+  }
+}
