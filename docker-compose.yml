@@ -96,6 +96,25 @@ services:
       db:
         condition: service_healthy
 
+  grpc:
+    build: .
+    image: tunihara-medguard-app
+    command: sh -c "python scripts/gen_proto.py && python -m grpc_service.server"
+    env_file: .env
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      REDIS_URL: redis://redis:6379/0
+    volumes:
+      - .:/app
+    ports:
+      - "50051:50051"
+    depends_on:
+      db:
+        condition: service_healthy
+      web:
+        condition: service_started
+
   anvil-blockchain:
     image: ghcr.io/foundry-rs/foundry:latest
     entrypoint: ["anvil", "--host", "0.0.0.0", "--port", "8545", "--block-time", "2"]
