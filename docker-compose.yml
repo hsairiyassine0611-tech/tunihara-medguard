@@ -8,7 +8,7 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
     ports:
-      - "5432:5432"
+      - "${POSTGRES_HOST_PORT:-5433}:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-tunisovereign_db}"]
       interval: 3s
@@ -25,7 +25,11 @@ services:
     env_file: .env
     environment:
       POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
       REDIS_URL: redis://redis:6379/0
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,web
+      WEB3_RPC_URL: http://anvil-blockchain:8545
+      N8N_OUTBOUND_WEBHOOK_URL: http://n8n-boundary:5678/webhook/medguard-outbound
     volumes:
       - .:/app  # live code reload during development
     ports:
@@ -54,9 +58,11 @@ services:
 
   n8n-boundary:
     image: docker.n8n.io/n8nio/n8n:2.48.4
+    env_file: .env
     environment:
       - N8N_PORT=5678
       - GENERIC_TIMEZONE=Africa/Tunis
+      - N8N_BLOCK_ENV_ACCESS_IN_NODE=false
     ports:
       - "5678:5678"
     volumes:

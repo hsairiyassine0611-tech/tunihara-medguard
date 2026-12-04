@@ -1,0 +1,163 @@
+{
+  "id": "medguardOutbound01",
+  "name": "Tunihara-MedGuard Outbound Alerts (CRITICAL Anomaly & Verified ZK Receipt)",
+  "active": false,
+  "nodes": [
+    {
+      "id": "b1a0c001-0001-4000-8000-000000000001",
+      "name": "Django_MedGuard_Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        200,
+        300
+      ],
+      "webhookId": "medguard-outbound-webhook",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "medguard-outbound",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "b1a0c001-0002-4000-8000-000000000002",
+      "name": "Format_Alert_And_Check_Telegram",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const raw = $input.first().json;\nconst payload = raw.body ?? raw;\nconst eventType = payload.event_type || 'unknown';\nlet message = '';\n\nif (eventType === 'critical_anomaly') {\n  message = `[Tunihara-MedGuard CRITICAL] Clinique ${payload.clinic_code} (${payload.governorate}) — type=${payload.anomaly_type}, z=${payload.z_score}, runway=${payload.stock_runway_days ?? 'n/a'} j.`;\n} else if (eventType === 'zk_receipt') {\n  message = `[Tunihara-MedGuard ON-CHAIN] Transfert CNAM vérifié (${payload.governorate}) — qté=${payload.quantity}/${payload.max_quota}, bloc=${payload.block_number}, tx=${payload.tx_hash}.`;\n} else {\n  message = `[Tunihara-MedGuard] Événement ignoré (${eventType}).`;\n}\n\nconst telegramEnabled = (\n  String($env.TELEGRAM_ENABLED || 'false').toLowerCase() === 'true' &&\n  Boolean($env.TELEGRAM_BOT_TOKEN) &&\n  Boolean($env.TELEGRAM_CHAT_ID) &&\n  (eventType === 'critical_anomaly' || eventType === 'zk_receipt')\n);\n\nreturn [{\n  json: {\n    event_type: eventType,\n    alert_message: message,\n    telegram_enabled: telegramEnabled,\n    payload\n  }\n}];"
+      }
+    },
+    {
+      "id": "b1a0c001-0003-4000-8000-000000000003",
+      "name": "Telegram_Enabled_Gate",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        720,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-telegram-enabled",
+              "leftValue": "={{ $json.telegram_enabled }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "b1a0c001-0004-4000-8000-000000000004",
+      "name": "Send_Telegram_Bot_Alert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        980,
+        200
+      ],
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $env.TELEGRAM_BOT_TOKEN }}/sendMessage",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ chat_id: $env.TELEGRAM_CHAT_ID, text: $json.alert_message }) }}",
+        "options": {
+          "timeout": 5000
+        }
+      }
+    },
+    {
+      "id": "b1a0c001-0005-4000-8000-000000000005",
+      "name": "Respond_Webhook_Ack",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1240,
+        300
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ status: 'processed', event_type: $('Format_Alert_And_Check_Telegram').item.json.event_type, telegram_dispatched: $('Format_Alert_And_Check_Telegram').item.json.telegram_enabled, alert_message: $('Format_Alert_And_Check_Telegram').item.json.alert_message }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Django_MedGuard_Webhook": {
+      "main": [
+        [
+          {
+            "node": "Format_Alert_And_Check_Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format_Alert_And_Check_Telegram": {
+      "main": [
+        [
+          {
+            "node": "Telegram_Enabled_Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram_Enabled_Gate": {
+      "main": [
+        [
+          {
+            "node": "Send_Telegram_Bot_Alert",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond_Webhook_Ack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send_Telegram_Bot_Alert": {
+      "main": [
+        [
+          {
+            "node": "Respond_Webhook_Ack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
