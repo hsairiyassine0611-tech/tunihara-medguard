@@ -43,6 +43,7 @@ services:
     environment:
       POSTGRES_HOST: db
       REDIS_URL: redis://redis:6379/0
+      MCP_SERVER_URL: http://mcp:8001/mcp   # T16 : l'agent T19 lancé par le serveur gRPC joint le service mcp (P4)
     volumes:
       - .:/app
     ports:

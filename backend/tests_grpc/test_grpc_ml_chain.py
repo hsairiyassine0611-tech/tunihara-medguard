@@ -48,7 +48,8 @@ def rows(daily_units, start=date(2026, 11, 1)):
     return out
 
 
-def test_injected_spike_through_grpc_creates_critical_anomaly(chain):
+def test_injected_spike_through_grpc_creates_critical_anomaly(chain, monkeypatch):
+    monkeypatch.setenv("MEDGUARD_AGENT_TRIGGER", "0")   # T14 seul ; la suite T16 est dans test_grpc_agent_chain.py
     from simulator.realistic_simulator import rows_to_packets
 
     history = [18, 22] * 7
@@ -58,7 +59,7 @@ def test_injected_spike_through_grpc_creates_critical_anomaly(chain):
     ack = chain.StreamDispensation(rows_to_packets(rows([40], start=date(2026, 11, 15)), SECRET))
     assert ack.accepted_count == 1
     assert ack.anomaly_triggered is True
-    assert ack.agent_thread_id == ""                      # T16 : en attente de l'agent T19 (P4)
+    assert ack.agent_thread_id == ""                      # agent coupé
     anomaly = AnomalyAndForecastEvent.objects.get()
     assert (anomaly.anomaly_type, anomaly.severity) == ("HOARDING", "CRITICAL")
     assert anomaly.z_score == pytest.approx(20 / 20 ** 0.5, abs=1e-3)   # plancher √20 : z ≈ 4,47

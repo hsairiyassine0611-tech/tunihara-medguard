@@ -113,11 +113,12 @@ def test_no_duplicate_event_and_severity_never_goes_down(world):
     assert AnomalyAndForecastEvent.objects.filter(anomaly_type="HOARDING").count() == 1
 
 
-def test_grpc_batch_hook_reports_critical_without_agent_yet(world):
+def test_grpc_batch_hook_reports_critical_with_agent_disabled(world, monkeypatch):
+    monkeypatch.setenv("MEDGUARD_AGENT_TRIGGER", "0")   # T14 seul ; l'agent (T16) est testé dans tests_grpc
     tun1, _, med = world
     add_series(tun1, med, HISTORY + [70])
     day = (DAY0 + timedelta(days=14)).date()
-    assert ml_anomaly.grpc_batch_hook({("TUN01", "MED01", day)}) == (True, "")     # T16 : thread_id vide
+    assert ml_anomaly.grpc_batch_hook({("TUN01", "MED01", day)}) == (True, "")     # agent coupé : thread_id vide
     assert ml_anomaly.grpc_batch_hook({("TUN01", "MED01", day - timedelta(days=1))}) == (False, "")
 
 

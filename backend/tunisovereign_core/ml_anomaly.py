@@ -256,7 +256,8 @@ def grpc_batch_hook(keys) -> tuple[bool, str]:
     """Appelé par le serveur gRPC à la fin d'un flux StreamDispensation.
 
     Retourne (anomaly_triggered, agent_thread_id), recopiés dans IngestAck.
-    agent_thread_id reste vide tant que T16 n'est pas branché sur l'agent de P4 (voir grpc_service/agent_bridge.py).
+    agent_thread_id = thread de l'agent T19 lancé sur l'anomalie CRITICAL la plus urgente, ou "" (T16 :
+    grpc_service/agent_bridge.py).
     Une erreur du ML ne doit jamais faire échouer l'ingestion : elle est journalisée.
     """
     from django.db import close_old_connections
