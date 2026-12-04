@@ -71,8 +71,8 @@
 
 ### T08 — Client Web3 réel + engagement ZK (5 h, difficile)
 **But :** remplacer le `tx_hash` **fabriqué** du template par une vraie transaction (critères 5.1 et 5.2).
-- [ ] `contracts/ledger_client.py` : `anchor_transfer(order, patient_hash) -> OnChainZKReceipt`, conforme au contrat.
-- [ ] Engagement `C = SHA-256(hash_CNAM ∥ médicament ∥ qté ∥ quota ∥ sel)`, avec un **sel aléatoire par enregistrement**, conservé hors chaîne.
+- [ ] `contracts/ledger_client.py` : `anchor_transfer(order, commitment, public_inputs) -> OnChainZKReceipt`, conforme au contrat. L'engagement `0x…` (32 octets) arrive déjà calculé par la skill ZK de P4 : il suffit de l'ancrer (`bytes32`) avec `units` et `max_quota`.
+- [x] Engagement `C = SHA-256(racine des hash CNAM ∥ médicament ∥ qté ∥ quota ∥ sel)` avec sel aléatoire : **fait par P4** dans `agent/skills/medguard_skills.py` (`ZKPatientEligibilityProverSkill`, avec `verify()`).
 - [ ] Envoi signé avec `AGENT_PRIVATE_KEY` (clé de test Anvil), attente du reçu, enregistrement de `OnChainZKReceipt` (bloc, `tx_hash`, `is_verified_on_chain=True`).
 - [ ] Tests : aucune donnée médicale dans les entrées publiques ; quota dépassé = erreur.
 
@@ -141,25 +141,25 @@
 
 ### T17 — Serveur MCP `CNAMQuotaMCP` (7 h)
 **But :** critère 4.2 (1,25 pt). Avec `mcp` 2.x, le template tombait sur un faux serveur sans aucune erreur ; la version 1.30 est verrouillée.
-- [ ] 3 resources, 3 tools et 1 prompt, conformes au contrat ; données lues dans la base Django.
-- [ ] Service `mcp` dans la compose (transport streamable-http) ; plus d'appel direct à une fonction Python.
+- [x] 3 resources, 3 tools et 1 prompt, conformes au contrat ; données lues dans la base Django.
+- [x] Service `mcp` dans la compose (transport streamable-http) ; plus d'appel direct à une fonction Python.
 
 **Terminé quand :** l'inspecteur MCP liste les resources et tools ; chaque tool a un test.
 
 ### T18 — 3 skills Track 5 + tests (7 h)
-- [ ] `EpidemiologicalSurgeForecasterSkill`, `DuplicatePrescriptionAnomalySkill`, `ZKPatientEligibilityProverSkill`, avec une classe de base commune.
-- [ ] Remplacer les 3 skills Track 1 du template ; aucun sel en dur.
+- [x] `EpidemiologicalSurgeForecasterSkill`, `DuplicatePrescriptionAnomalySkill`, `ZKPatientEligibilityProverSkill`, avec une classe de base commune.
+- [ ] Remplacer les 3 skills Track 1 du template ; aucun sel en dur. *(Nouvelles skills faites ; l'ancien `agent/skills/tunisovereign_skills.py` et `agent/langgraph_agent.py` restent tant que `grpc_service/server.py` du template les importe : à supprimer avec T12.)*
 
 **Terminé quand :** `pytest` est vert pour les 3 skills.
 
 ### T19 — Agent LangGraph (14 h, difficile)
 **But :** critère 4.1 (1,75 pt). Le template n'utilise **pas** LangGraph : c'est une fonction séquentielle qui plante.
-- [ ] `agent/graph.py` : `run_agent(...)` conforme au contrat ; `AgentState` typé.
-- [ ] Nœuds Intake (Darja léger) → Contexte MCP (via le **client** MCP) → Vérification ML → Garde de politique → ZK → Contrat.
-- [ ] Arête conditionnelle **re-planifier / plafonner** quand le quota est dépassé (la boucle).
-- [ ] Checkpoint PostgreSQL (`langgraph-checkpoint-postgres`) ; LLM Groq (`GROQ_MODEL`), Ollama en secours.
-- [ ] Écriture de `AgentLoopExecution` et `TransferOrder` ; appel de `anchor_transfer` (bouchon tant que T08 n'est pas fini).
-- [ ] `darja-intent` (REST) déclenche réellement l'agent.
+- [x] `agent/graph.py` : `run_agent(...)` conforme au contrat ; `AgentState` typé.
+- [x] Nœuds Intake (Darja léger) → Contexte MCP (via le **client** MCP) → Vérification ML → Garde de politique → ZK → Contrat.
+- [x] Arête conditionnelle **re-planifier / plafonner** quand le quota est dépassé (la boucle).
+- [x] Checkpoint PostgreSQL (`langgraph-checkpoint-postgres`) ; LLM Groq (`GROQ_MODEL`), Ollama en secours.
+- [x] Écriture de `AgentLoopExecution` et `TransferOrder` ; appel de `anchor_transfer` (tant que T08 manque : statut `AWAITING_CHAIN`, engagement gardé dans la trace, **aucun faux tx_hash**).
+- [x] `darja-intent` (REST) déclenche réellement l'agent.
 
 **Terminé quand :** une anomalie déclenche l'agent ; la boucle se corrige au moins une fois ; un fil reprend grâce à son `thread_id` ; la trace est visible dans le dashboard.
 

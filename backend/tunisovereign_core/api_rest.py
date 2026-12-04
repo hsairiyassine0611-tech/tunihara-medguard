@@ -236,9 +236,12 @@ class OnChainZKReceiptViewSet(viewsets.ReadOnlyModelViewSet):
 def darja_intent(request):
     """POST /api/v1/darja-intent/ — a pharmacist reports a need in Darja/French text.
 
-    Records the request as an agent run and answers 202 Accepted with its thread_id.
-    shortcut: the run stays queued (empty recommendation) until the LangGraph agent is wired in Week 3.
+    Records the request, runs the LangGraph agent on it and returns the outcome (status, recommendation,
+    transfer order if any).
+    shortcut: the agent runs inside the request (a few seconds with Groq); move it to Celery if it gets slow.
     """
+    from agent.graph import run_agent  # lazy: the agent stack is heavy and only this view needs it
+
     data = DarjaIntentSerializer(data=request.data)
     data.is_valid(raise_exception=True)
     medication = data.validated_data.get("medication")
@@ -251,4 +254,8 @@ def darja_intent(request):
         final_recommendation="",
         confidence_score=0.0,
     )
-    return Response({"thread_id": execution.thread_id, "status": "QUEUED"}, status=status.HTTP_202_ACCEPTED)
+    execution = run_agent(AgentLoopExecution.TriggerSource.DARJA_INTENT, execution_id=execution.id)
+    order = TransferOrder.objects.filter(agent_execution=execution).first()
+    return Response({"thread_id": execution.thread_id, "status": execution.parsed_intent_json.get("status"),
+                     "recommendation": execution.final_recommendation,
+                     "transfer_order": TransferOrderSerializer(order).data if order else None})

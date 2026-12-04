@@ -57,7 +57,7 @@ Chacun code contre ces interfaces, avec un **bouchon** (fausse implémentation q
 | Détection ML | P3 | P3 (gRPC), P4 | `backend/tunisovereign_core/ml_anomaly.py` : `evaluate_dispensation(event: DispensationEvent) -> AnomalyAndForecastEvent \| None` |
 | Lancement de l'agent | P4 | P3 (gRPC), REST `darja-intent` | `agent/graph.py` : `run_agent(trigger: str, anomaly_id: int \| None = None, execution_id: int \| None = None) -> AgentLoopExecution` |
 | Outils MCP | P4 | P4 (agent), P2 | `cnam://governorate/{gov}/quota-policy`, `cnam://clinic/{code}/stock`, `cnam://medicines/critical-shortages` · `find_inter_clinic_surplus(medication_code, governorate, units_needed)`, `compute_transfer_allocation(...)`, `check_cnam_quota(units, max_quota)` |
-| Ancrage on-chain | P2 | P4 (nœud « Contrat » de l'agent) | `contracts/ledger_client.py` : `anchor_transfer(order: TransferOrder, patient_hash: str) -> OnChainZKReceipt` |
+| Ancrage on-chain | P2 | P4 (nœud « Contrat » de l'agent) | `contracts/ledger_client.py` : `anchor_transfer(order: TransferOrder, commitment: str, public_inputs: dict) -> OnChainZKReceipt` (l'engagement est calculé par `ZKPatientEligibilityProverSkill` de P4 ; l'agent l'appelle automatiquement dès que le module existe) |
 | Événements temps réel | P1 | P1 (dashboard) | Endpoint SSE `/events/` qui pousse `{"type": "anomaly" \| "agent" \| "receipt", "id": ...}` |
 | Message gRPC | P3 | P3 (simulateur), P1 (doc) | `protos/tunisovereign.proto` : `DispensationPacket`, `StreamDispensation`, `EvaluateClinicShortage` |
 

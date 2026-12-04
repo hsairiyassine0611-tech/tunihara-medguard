@@ -23,6 +23,7 @@ services:
 
   web:
     build: .
+    image: tunihara-medguard-app  # one image shared by web and mcp (built once)
     command: sh -c "python manage.py migrate --noinput && python manage.py runserver 0.0.0.0:8000"
     env_file: .env
     environment:
@@ -31,6 +32,7 @@ services:
       REDIS_URL: redis://redis:6379/0
       # « web » : nom sous lequel le dashboard (T03) appelle Django à l'intérieur de Docker.
       DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,web
+      MCP_SERVER_URL: http://mcp:8001/mcp
     volumes:
       - .:/app  # live code reload during development
     ports:
@@ -46,6 +48,7 @@ services:
   # et même base que « web ». Voir config/celery.py et backend/tunisovereign_core/tasks.py.
   celery-worker:
     build: .
+    image: tunihara-medguard-app
     command: celery -A config worker -l info
     env_file: .env
     environment:
@@ -64,6 +67,7 @@ services:
   # régulier (settings.CELERY_BEAT_SCHEDULE, toutes les heures) ; celery-worker l'exécute.
   celery-beat:
     build: .
+    image: tunihara-medguard-app
     command: celery -A config beat -l info --schedule /tmp/celerybeat-schedule
     env_file: .env
     environment:
@@ -76,6 +80,22 @@ services:
       - redis
       - celery-worker
 
+  mcp:
+    build: .
+    image: tunihara-medguard-app
+    command: python -m mcp_server.cnam_quota_mcp  # -m runs from /app, so config/ and backend/ import
+    env_file: .env
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+    volumes:
+      - .:/app
+    ports:
+      - "8001:8001"
+    depends_on:
+      db:
+        condition: service_healthy
+
   anvil-blockchain:
     image: ghcr.io/foundry-rs/foundry:latest
     entrypoint: ["anvil", "--host", "0.0.0.0", "--port", "8545", "--block-time", "2"]
@@ -84,6 +104,7 @@ services:
 
   dashboard:
     build: .
+    image: tunihara-medguard-app
     command: streamlit run dashboard/streamlit_command_center.py --server.port 8501 --server.address 0.0.0.0
     env_file: .env
     environment:

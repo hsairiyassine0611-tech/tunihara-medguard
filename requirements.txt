@@ -191,6 +191,7 @@ httpx==0.28.1
     #   langchain-core
     #   langgraph-sdk
     #   mcp
+    #   ollama
 httpx-sse==0.4.3
     # via mcp
 httpx2==2.16.2
@@ -236,11 +237,14 @@ langchain-core==1.8.1
     # via
     #   -r requirements.in
     #   langchain-groq
+    #   langchain-ollama
     #   langgraph
     #   langgraph-checkpoint
     #   langgraph-prebuilt
     #   langgraph-sdk
 langchain-groq==1.2.0
+    # via -r requirements.in
+langchain-ollama==1.2.0
     # via -r requirements.in
 langchain-protocol==0.0.21
     # via
@@ -286,6 +290,8 @@ numpy==2.5.5
     #   scikit-learn
     #   scipy
     #   streamlit
+ollama==0.6.3
+    # via langchain-ollama
 orjson==3.13.0
     # via
     #   langgraph-checkpoint-postgres
@@ -358,6 +364,7 @@ pydantic==2.14.3
     #   langgraph
     #   langsmith
     #   mcp
+    #   ollama
     #   pydantic-settings
     #   web3
 pydantic-core==2.50.4
