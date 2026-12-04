@@ -23,6 +23,7 @@ langgraph>=1.0
 langgraph-checkpoint-postgres>=3.0
 langchain-core>=1.0
 langchain-groq>=1.0
+langchain-ollama>=1.0
 # mcp 2.x renamed FastMCP to MCPServer: the template's `mcp.server.fastmcp` import needs 1.x.
 mcp>=1.30,<2
 pydantic>=2.9
