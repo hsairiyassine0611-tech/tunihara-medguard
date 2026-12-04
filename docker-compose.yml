@@ -21,11 +21,13 @@ services:
 
   web:
     build: .
+    image: tunihara-medguard-app  # one image shared by web and mcp (built once)
     command: sh -c "python manage.py migrate --noinput && python manage.py runserver 0.0.0.0:8000"
     env_file: .env
     environment:
       POSTGRES_HOST: db
       REDIS_URL: redis://redis:6379/0
+      MCP_SERVER_URL: http://mcp:8001/mcp
     volumes:
       - .:/app  # live code reload during development
     ports:
@@ -35,6 +37,21 @@ services:
         condition: service_healthy
       redis:
         condition: service_started
+
+  mcp:
+    build: .
+    image: tunihara-medguard-app
+    command: python -m mcp_server.cnam_quota_mcp  # -m runs from /app, so config/ and backend/ import
+    env_file: .env
+    environment:
+      POSTGRES_HOST: db
+    volumes:
+      - .:/app
+    ports:
+      - "8001:8001"
+    depends_on:
+      db:
+        condition: service_healthy
 
   anvil-blockchain:
     image: ghcr.io/foundry-rs/foundry:latest
