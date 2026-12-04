@@ -16,3 +16,7 @@ class TunisovereignCoreConfig(AppConfig):
         from .events import connect_signals  # import ici : les modèles doivent être chargés
 
         connect_signals()
+
+        from .n8n_boundary import connect_n8n_signals
+
+        connect_n8n_signals()

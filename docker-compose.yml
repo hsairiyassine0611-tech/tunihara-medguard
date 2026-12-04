@@ -33,6 +33,8 @@ services:
       # « web » : nom sous lequel le dashboard (T03) appelle Django à l'intérieur de Docker.
       DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,web
       MCP_SERVER_URL: http://mcp:8001/mcp
+      WEB3_RPC_URL: http://anvil-blockchain:8545
+      N8N_OUTBOUND_WEBHOOK_URL: http://n8n-boundary:5678/webhook/medguard-outbound
     volumes:
       - .:/app  # live code reload during development
     ports:
@@ -141,9 +143,11 @@ services:
 
   n8n-boundary:
     image: docker.n8n.io/n8nio/n8n:2.48.4
+    env_file: .env
     environment:
       - N8N_PORT=5678
       - GENERIC_TIMEZONE=Africa/Tunis
+      - N8N_BLOCK_ENV_ACCESS_IN_NODE=false
     ports:
       - "5678:5678"
     volumes:

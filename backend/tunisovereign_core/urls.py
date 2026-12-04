@@ -2,7 +2,7 @@ from django.urls import path
 from rest_framework.routers import DefaultRouter
 from rest_framework_simplejwt.views import TokenRefreshView
 
-from . import api_rest
+from . import api_rest, n8n_boundary
 from .security import MeView, MedGuardTokenObtainPairView, RegisterView
 
 auth_urlpatterns = [
@@ -24,4 +24,5 @@ router.register("zk-receipts", api_rest.OnChainZKReceiptViewSet)
 
 api_v1_urlpatterns = router.urls + [
     path("darja-intent/", api_rest.darja_intent, name="darja-intent"),
+    path("n8n/inbound/", n8n_boundary.n8n_inbound_audit, name="n8n-inbound"),
 ]

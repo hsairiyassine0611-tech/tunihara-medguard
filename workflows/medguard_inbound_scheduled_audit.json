@@ -1,0 +1,96 @@
+{
+  "id": "medguardInbound01",
+  "name": "Tunihara-MedGuard Inbound Scheduled CNAM Critical-Stock Audit",
+  "active": false,
+  "nodes": [
+    {
+      "id": "c2b0d001-0001-4000-8000-000000000001",
+      "name": "Daily_06h00_CNAM_Audit_Cron",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        220,
+        200
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 6 * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "c2b0d001-0003-4000-8000-000000000003",
+      "name": "On_Demand_Audit_Trigger",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        220,
+        380
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "c2b0d001-0002-4000-8000-000000000002",
+      "name": "POST_Django_Internal_CNAM_Audit",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        540,
+        290
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://web:8000/api/v1/n8n/inbound/",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-N8N-Token",
+              "value": "={{ $env.N8N_INBOUND_TOKEN }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\"trigger\": \"SCHEDULED_AUDIT\", \"source\": \"n8n-boundary-cron\"}",
+        "options": {
+          "timeout": 10000
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Daily_06h00_CNAM_Audit_Cron": {
+      "main": [
+        [
+          {
+            "node": "POST_Django_Internal_CNAM_Audit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "On_Demand_Audit_Trigger": {
+      "main": [
+        [
+          {
+            "node": "POST_Django_Internal_CNAM_Audit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
