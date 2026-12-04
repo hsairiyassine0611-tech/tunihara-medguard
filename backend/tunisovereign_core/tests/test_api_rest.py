@@ -100,12 +100,8 @@ def test_transfer_approval_admin_only_and_not_twice():
     assert client_for("admin_national").post(url).status_code == 409
 
 
-def test_darja_intent_queues_an_agent_run():
-    r = client_for("pharmacien_tunis").post("/api/v1/darja-intent/",
-                                            {"text": "ma3andich metformine, el stock bech youfa"}, format="json")
-    assert r.status_code == 202
-    run = AgentLoopExecution.objects.get(thread_id=r.json()["thread_id"])
-    assert run.trigger_source == "DARJA_INTENT" and run.parsed_intent_json["clinic_code"] == "TUN-CNAM-01"
+def test_darja_intent_access_and_validation():
+    # the agent run itself is tested in agent/tests/test_graph.py
     assert client_for("auditeur_sfax").post("/api/v1/darja-intent/", {"text": "x"}, format="json").status_code == 403
     assert client_for("pharmacien_tunis").post("/api/v1/darja-intent/", {}, format="json").status_code == 400
 
