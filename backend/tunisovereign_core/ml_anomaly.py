@@ -33,7 +33,6 @@ import pandas as pd
 from .ml import detector as det
 from .ml.features import (
     EVENT_COLUMNS,
-    WINDOW_DAYS,
     aggregate_daily,
     compute_features,
     events_frame,
@@ -273,8 +272,9 @@ def grpc_batch_hook(keys) -> tuple[bool, str]:
         close_old_connections()
     critical = result.critical
     if critical:
-        log.warning("%d anomalie(s) CRITICAL après le flux : %s", len(critical),
-                    ", ".join(f"{a.anomaly_type}#{a.pk}" for a in critical))
+        shown = ", ".join(f"{a.anomaly_type}#{a.pk}" for a in critical[:10])
+        log.warning("%d anomalie(s) CRITICAL après le flux : %s%s", len(critical), shown,
+                    " …" if len(critical) > 10 else "")
     return bool(critical), agent_bridge.on_critical_anomalies(critical)
 
 

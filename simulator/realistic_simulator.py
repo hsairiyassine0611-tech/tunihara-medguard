@@ -211,6 +211,51 @@ def send(rows: list[dict], target: str, bad: int = 0):
         return stub.StreamDispensation(rows_to_packets(rows, secret, bad=bad))
 
 
+def sync_stock_from_scenario(day_rows: list[dict]) -> int:
+    """Applique en base le stock d'ouverture du scénario (livraisons du lundi, livraisons d'urgence, ruptures
+    injectées). Le .proto n'a pas de message « livraison » : sans cela le stock en base ne fait que baisser et
+    toute la base finit en rupture. Retourne le nombre de lignes de stock mises à jour."""
+    from grpc_service.repository import _model
+
+    Stock = _model("MedicationStock")
+    updated = 0
+    for r in day_rows:
+        updated += Stock.objects.filter(clinic__code=r["clinic_code"], medication__code=r["medication_code"]).update(
+            quantity_on_hand=r["stock_start"])
+    return updated
+
+
+def stream_day_by_day(scenario, target: str, bad: int = 0, send_fn=None, sync_fn=None) -> list:
+    """Démo live (--from-db) : un flux gRPC par jour, comme la synchronisation quotidienne d'une pharmacie,
+    précédé de la mise à jour du stock d'ouverture. Le stock en base suit alors exactement celui du scénario."""
+    send_fn, sync_fn = send_fn or send, sync_fn or sync_stock_from_scenario
+    events_by_day, rows_by_day = {}, {}
+    for e in scenario.events:
+        events_by_day.setdefault(e["day"], []).append(e)
+    for r in scenario.daily:
+        rows_by_day.setdefault(r["day"], []).append(r)
+    acks = []
+    for day in sorted(rows_by_day):
+        sync_fn(rows_by_day[day])
+        if events_by_day.get(day):
+            acks.append((day, send_fn(events_by_day[day], target, bad=bad if not acks else 0)))
+    return acks
+
+
+def print_day_acks(acks) -> None:
+    accepted = sum(a.accepted_count for _, a in acks)
+    rejected = sum(a.rejected_count for _, a in acks)
+    alert_days = [d for d, a in acks if a.anomaly_triggered]
+    threads = [(d, a.agent_thread_id) for d, a in acks if a.agent_thread_id]
+    print(f"{len(acks)} flux (1 par jour) : acceptés={accepted} rejetés={rejected} "
+          f"jours avec anomalie CRITICAL={len(alert_days)}")
+    for d, a in acks:
+        if a.rejected_count:
+            print(f"  {d} : message={a.message!r}")
+    for d, thread_id in threads:
+        print(f"  {d} : agent lancé, thread_id={thread_id!r}")
+
+
 def print_ack(ack):
     print(
         f"acceptés={ack.accepted_count} rejetés={ack.rejected_count} message={ack.message!r} "
@@ -252,7 +297,11 @@ def run_scenario(a) -> None:
     print(f"  {len(scenario.daily)} jours étiquetés -> {daily_csv}")
     print("  étiquettes : " + ", ".join(f"{k}={v}" for k, v in sorted(counts.items())))
 
-    if not a.dry_run:
+    if a.dry_run:
+        return
+    if a.from_db:   # accès à la base : stock synchronisé jour par jour (livraisons du scénario)
+        print_day_acks(stream_day_by_day(scenario, a.target, bad=a.bad))
+    else:           # serveur distant sans accès base : un seul flux
         print_ack(send(scenario.events, a.target, bad=a.bad))
 
 

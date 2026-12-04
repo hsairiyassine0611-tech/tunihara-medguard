@@ -216,6 +216,7 @@ def build_scenario(cfg: ScenarioConfig | None = None) -> Scenario:
                 stock[(clinic, med)] = max(stock[(clinic, med)], int(RESTOCK_TARGET_DAYS * b))
             if kind == "STOCKOUT_RISK":   # livraison manquée / lot retiré : il ne reste que quelques jours
                 stock[(clinic, med)] = min(stock[(clinic, med)], int(param * b))
+            stock_start = stock[(clinic, med)]   # stock à l'ouverture, après livraison (synchronisé en démo live)
 
             # 2) Demande du jour
             expected = b * weekday_factor(day) * season_factor(day, class_of[med])
@@ -254,7 +255,7 @@ def build_scenario(cfg: ScenarioConfig | None = None) -> Scenario:
                 "clinic_code": clinic, "governorate": gov_of[clinic], "medication_code": med,
                 "therapeutic_class": class_of[med], "day": day.isoformat(),
                 "units": sum(u for _, u in day_events), "n_events": len(day_events),
-                "stock_end": stock_end, "base_daily": round(b, 3), "daily_quota": int(b * 1.5),
+                "stock_start": stock_start, "stock_end": stock_end, "base_daily": round(b, 3), "daily_quota": int(b * 1.5),
                 "anomaly_type": label, "is_anomaly": int(label != NONE),
                 "severity_hint": SEVERITY_HINT[label], "is_warmup": int(i < cfg.warmup_days),
                 "ramadan": int(in_ramadan(day)), "flu_season": int(in_flu_season(day)),

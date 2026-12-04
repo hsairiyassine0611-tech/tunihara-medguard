@@ -135,7 +135,7 @@ def weekday_index(daily: pd.DataFrame) -> dict:
         return neutral
     pair_mean = daily.groupby(PAIR)["units"].transform("mean")
     rel = daily["units"] / pair_mean.where(pair_mean > 0)
-    weekday = pd.to_datetime(daily["day"]).dt.weekday
+    weekday = pd.to_datetime(daily["day"]).dt.day_of_week
     index = rel.groupby(weekday).mean()
     if len(index) < 7 or not index.mean() > 0:
         return neutral
@@ -147,7 +147,7 @@ def compute_features(daily: pd.DataFrame, quotas: dict | None = None) -> pd.Data
     """Ajoute les variables du détecteur. `quotas` : {(clinique, médicament): quota CNAM journalier}."""
     df = daily.sort_values(PAIR + ["day"]).reset_index(drop=True).copy()
     wd_index = weekday_index(df)
-    df["weekday_index"] = pd.to_datetime(df["day"]).dt.weekday.map(wd_index).astype(float)
+    df["weekday_index"] = pd.to_datetime(df["day"]).dt.day_of_week.map(wd_index).astype(float)
     df["units_adj"] = df["units"] / df["weekday_index"]
     units = df.groupby(PAIR, sort=False)["units"]
     df["baseline_mean"], df["baseline_std"], df["z_score"] = np.nan, np.nan, 0.0

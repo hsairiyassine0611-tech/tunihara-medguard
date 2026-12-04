@@ -92,3 +92,34 @@ def test_ramadan_shifts_dispensations_to_the_evening():
     assert max(hours) >= 19                          # ouvert le soir pendant le ramadan
     normal = sc.build_scenario(sc.ScenarioConfig(seed=1, start=date(2026, 5, 4), days=14, warmup_days=14))
     assert max(datetime.fromisoformat(e["iso_timestamp"]).hour for e in normal.events) < 19
+
+
+def test_stock_start_matches_the_day_events(scenario):
+    """stock d'ouverture - dispensations du jour = stock de fermeture (base de la synchronisation en démo live)."""
+    for r in scenario.daily:
+        assert r["stock_end"] == max(0, r["stock_start"] - r["units"])
+
+
+def test_live_demo_streams_one_day_at_a_time_after_stock_sync(scenario):
+    from types import SimpleNamespace
+
+    from simulator.realistic_simulator import stream_day_by_day
+
+    log = []
+
+    def fake_sync(rows):
+        log.append(("sync", rows[0]["day"], len(rows)))
+
+    def fake_send(rows, target, bad=0):
+        log.append(("send", rows[0]["day"], len(rows), bad))
+        return SimpleNamespace(accepted_count=len(rows), rejected_count=0, anomaly_triggered=False,
+                               agent_thread_id="", message="")
+
+    acks = stream_day_by_day(scenario, "x", bad=2, send_fn=fake_send, sync_fn=fake_sync)
+    days = sorted({r["day"] for r in scenario.daily})
+    assert [d for d, _ in acks] == days
+    assert sum(a.accepted_count for _, a in acks) == len(scenario.events)
+    # chaque jour : synchronisation du stock puis envoi ; signatures fausses seulement dans le 1er flux
+    assert [e[0] for e in log] == ["sync", "send"] * len(days)
+    assert [e[3] for e in log if e[0] == "send"] == [2] + [0] * (len(days) - 1)
+    assert all(e[2] == len(sc.DEFAULT_CLINICS) * len(sc.DEFAULT_MEDICATIONS) for e in log if e[0] == "sync")
