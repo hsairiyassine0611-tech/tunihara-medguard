@@ -87,7 +87,8 @@ def test_no_event_if_transaction_rolls_back(seeded, published, django_capture_on
     with django_capture_on_commit_callbacks(execute=False) as callbacks:
         make_anomaly()
     assert published == []  # envoyé seulement après le COMMIT, jamais pour une ligne non enregistrée
-    assert len(callbacks) == 1
+    # une seule action SSE en attente (le signal n8n de T09 ajoute la sienne, comptée à part)
+    assert sum("_on_created" in c.__qualname__ for c in callbacks) == 1
 
 
 def test_publish_never_breaks_the_save_when_redis_is_down(seeded, monkeypatch, django_capture_on_commit_callbacks):

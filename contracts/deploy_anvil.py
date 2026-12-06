@@ -59,7 +59,7 @@ def deploy_medguard_ledger(rpc_url: str | None = None, private_key: str | None =
     return {
         "contract_address": contract_address,
         "deployer": account.address,
-        "tx_hash": "0x" + receipt["transactionHash"].hex().lstrip("0x"),
+        "tx_hash": Web3.to_hex(receipt["transactionHash"]),
         "block_number": receipt["blockNumber"],
         "chain_id": w3.eth.chain_id,
         "gas_used": receipt["gasUsed"],

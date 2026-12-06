@@ -57,6 +57,10 @@ services:
       POSTGRES_HOST: db
       POSTGRES_PORT: "5432"
       REDIS_URL: redis://redis:6379/0
+      # tâches ML (T14) : anomalies -> alertes n8n ; mêmes adresses Docker que web et grpc
+      MCP_SERVER_URL: http://mcp:8001/mcp
+      WEB3_RPC_URL: http://anvil-blockchain:8545
+      N8N_OUTBOUND_WEBHOOK_URL: http://n8n-boundary:5678/webhook/medguard-outbound
     volumes:
       - .:/app
     depends_on:
@@ -108,6 +112,9 @@ services:
       POSTGRES_PORT: "5432"
       REDIS_URL: redis://redis:6379/0
       MCP_SERVER_URL: http://mcp:8001/mcp   # T16 : l'agent T19 lancé par le serveur gRPC joint le service mcp (P4)
+      # l'agent lancé ici ancre sur Anvil et le ML émet des alertes n8n : .env pointe vers localhost (le PC)
+      WEB3_RPC_URL: http://anvil-blockchain:8545
+      N8N_OUTBOUND_WEBHOOK_URL: http://n8n-boundary:5678/webhook/medguard-outbound
     volumes:
       - .:/app
     ports:

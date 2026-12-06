@@ -15,6 +15,7 @@ from backend.tunisovereign_core.models import (
     Clinic,
     Medication,
     MedicationStock,
+    OnChainZKReceipt,
     Patient,
     Prescription,
     TransferOrder,
@@ -28,6 +29,7 @@ def setup_env(monkeypatch):
     monkeypatch.setenv("DEMO_USER_PASSWORD", "test-only-pass")
     monkeypatch.setenv("LLM_PROVIDER", "none")
     monkeypatch.delenv("MCP_SERVER_URL", raising=False)  # in-memory MCP
+    monkeypatch.setattr("agent.graph._ledger", lambda: None)  # no real chain: the ledger has its own tests
     call_command("seed_medguard")
     yield
     asyncio.run(sync_to_async(connections.close_all)())
@@ -65,6 +67,25 @@ def test_anomaly_triggers_transfer_with_quota_self_correction(kasserine_insulin_
                                               "DuplicatePrescriptionAnomalySkill",
                                               "ZKPatientEligibilityProverSkill"}
     assert "DIABETES" not in execution.final_recommendation  # no diagnosis in the output
+
+
+def test_agent_hands_the_commitment_to_the_ledger_and_ends_anchored(kasserine_insulin_shortage, monkeypatch):
+    calls = []
+
+    def fake_anchor(order, commitment, public_inputs):
+        calls.append((order.quantity, commitment, public_inputs))
+        return OnChainZKReceipt.objects.create(agent_execution=order.agent_execution, zk_commitment_hash=commitment,
+                                               public_inputs_json={}, tx_hash="0x" + "0" * 64, block_number=1,
+                                               is_verified_on_chain=True)
+    monkeypatch.setattr("agent.graph._ledger", lambda: fake_anchor)
+
+    execution = run_agent("GRPC_ANOMALY", anomaly_id=kasserine_insulin_shortage.id)
+
+    assert execution.parsed_intent_json["status"] == "ANCHORED"
+    assert TransferOrder.objects.get(agent_execution=execution).status == "ANCHORED"
+    quantity, commitment, public_inputs = calls[0]
+    assert quantity == 70 and commitment == execution.parsed_intent_json["zk_commitment"]
+    assert public_inputs["max_quota"] == 70 and "DIABETES" not in str(public_inputs)
 
 
 def test_state_is_checkpointed_in_postgres(kasserine_insulin_shortage):

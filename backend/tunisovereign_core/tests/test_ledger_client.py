@@ -35,6 +35,8 @@ def seeded_db(monkeypatch):
 @pytest.fixture(scope="module")
 def deployed_contract_address():
     rpc_url = os.environ.get("WEB3_RPC_URL", "http://localhost:8545")
+    if not Web3(Web3.HTTPProvider(rpc_url, request_kwargs={"timeout": 3})).is_connected():
+        pytest.skip(f"Anvil injoignable sur {rpc_url} : lancer le service anvil-blockchain pour ces tests")
     info = deploy_medguard_ledger(rpc_url=rpc_url)
     return info["contract_address"]
 

@@ -187,7 +187,7 @@ def anchor_transfer(
     tx_receipt = w3.eth.wait_for_transaction_receipt(raw_tx_hash, timeout=30)
 
     if tx_receipt["status"] != 1:
-        raise RuntimeError(f"On-chain anchorTransfer reverted in tx 0x{raw_tx_hash.hex().lstrip('0x')}")
+        raise RuntimeError(f"On-chain anchorTransfer reverted in tx {Web3.to_hex(raw_tx_hash)}")
 
     events = contract.events.TransferAnchored().process_receipt(tx_receipt)
     if not events or events[0]["args"]["zkCommitmentHash"] != commitment_bytes:
@@ -195,7 +195,8 @@ def anchor_transfer(
 
     chain_id = w3.eth.chain_id
     network_name = "Foundry-Anvil-Local" if chain_id == 31337 else f"EVM-Chain-{chain_id}"
-    tx_hash_hex = "0x" + tx_receipt["transactionHash"].hex().lstrip("0x")
+    # to_hex keeps leading zeros; .hex().lstrip("0x") also stripped them (1 hash in 16 stored truncated)
+    tx_hash_hex = Web3.to_hex(tx_receipt["transactionHash"])
 
     # Strictly strip any medical/patient/salt fields before persisting public_inputs_json
     safe_public_inputs = {
