@@ -20,3 +20,8 @@ class TunisovereignCoreConfig(AppConfig):
         from .n8n_boundary import connect_n8n_signals
 
         connect_n8n_signals()
+
+        # T14 : détection ML des dispensations REST/admin + enregistrement des tâches Celery du détecteur
+        from . import ml_anomaly, ml_tasks  # noqa: F401
+
+        ml_anomaly.connect_signals()

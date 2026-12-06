@@ -62,6 +62,12 @@ def process_packet(packet, repo, secret: bytes) -> PacketResult:
     return PacketResult(True)
 
 
+def packet_key(packet) -> tuple:
+    """(clinic_code, medication_code, jour UTC) d'un paquet accepté : ce que le détecteur T14 doit évaluer."""
+    day = parse_timestamp(packet.iso_timestamp).astimezone(timezone.utc).date()
+    return packet.clinic_code, packet.medication_code, day
+
+
 def classify_runway(stock: int, avg_daily_14d) -> tuple[float, str]:
     """Retourne (runway_en_jours, sévérité)."""
     if not avg_daily_14d or avg_daily_14d <= 0:

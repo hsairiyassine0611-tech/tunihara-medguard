@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="530" height="520" font-family="Segoe UI, Arial, sans-serif" font-size="12">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="265.0" y="22" text-anchor="middle" font-size="15" font-weight="600">Détecteur complet : type réel / type prédit</text>
+<text x="315.0" y="44" text-anchor="middle" fill="#555">Prédit</text>
+<text x="16" y="265.0" fill="#555" transform="rotate(-90 16 265.0)" text-anchor="middle">Réel</text>
+<text x="159.0" y="62" text-anchor="middle">Normal</text>
+<text x="237.0" y="62" text-anchor="middle">Pic épid.</text>
+<text x="315.0" y="62" text-anchor="middle">Accaparement</text>
+<text x="393.0" y="62" text-anchor="middle">Double presc.</text>
+<text x="471.0" y="62" text-anchor="middle">Rupture</text>
+<text x="112" y="113.0" text-anchor="end">Normal</text>
+<rect x="120" y="70" width="76" height="76" fill="rgb(31,119,180)"/>
+<text x="159.0" y="109.0" text-anchor="middle" fill="#ffffff" font-size="15" font-weight="600">9414</text>
+<text x="159.0" y="125.0" text-anchor="middle" fill="#ffffff" font-size="10">100%</text>
+<rect x="198" y="70" width="76" height="76" fill="rgb(250,250,250)"/>
+<text x="237.0" y="109.0" text-anchor="middle" fill="#222222" font-size="15" font-weight="600">0</text>
+<text x="237.0" y="125.0" text-anchor="middle" fill="#222222" font-size="10">0%</text>
+<rect x="276" y="70" width="76" height="76" fill="rgb(251,238,227)"/>
+<text x="315.0" y="109.0" text-anchor="middle" fill="#222222" font-size="15" font-weight="600">17</text>
+<text x="315.0" y="125.0" text-anchor="middle" fill="#222222" font-size="10">0%</text>
+<rect x="354" y="70" width="76" height="76" fill="rgb(251,238,227)"/>
+<text x="393.0" y="109.0" text-anchor="middle" fill="#222222" font-size="15" font-weight="600">2</text>
+<text x="393.0" y="125.0" text-anchor="middle" fill="#222222" font-size="10">0%</text>
+<rect x="432" y="70" width="76" height="76" fill="rgb(251,238,227)"/>
+<text x="471.0" y="109.0" text-anchor="middle" fill="#222222" font-size="15" font-weight="600">3</text>
+<text x="471.0" y="125.0" text-anchor="middle" fill="#222222" font-size="10">0%</text>
+<text x="112" y="191.0" text-anchor="end">Pic épid.</text>
+<rect x="120" y="148" width="76" height="76" fill="rgb(251,234,220)"/>
+<text x="159.0" y="187.0" text-anchor="middle" fill="#222222" font-size="15" font-weight="600">1</text>
+<text x="159.0" y="203.0" text-anchor="middle" fill="#222222" font-size="10">4%</text>
+<rect x="198" y="148" width="76" height="76" fill="rgb(38,123,182)"/>
+<text x="237.0" y="187.0" text-anchor="middle" fill="#ffffff" font-size="15" font-weight="600">25</text>
+<text x="237.0" y="203.0" text-anchor="middle" fill="#ffffff" font-size="10">96%</text>
+<rect x="276" y="148" width="76" height="76" fill="rgb(250,250,250)"/>
+<text x="315.0" y="187.0" text-anchor="middle" fill="#222222" font-size="15" font-weight="600">0</text>
+<text x="315.0" y="203.0" text-anchor="middle" fill="#222222" font-size="10">0%</text>
+<rect x="354" y="148" width="76" height="76" fill="rgb(250,250,250)"/>
+<text x="393.0" y="187.0" text-anchor="middle" fill="#222222" font-size="15" font-weight="600">0</text>
+<text x="393.0" y="203.0" text-anchor="middle" fill="#222222" font-size="10">0%</text>
+<rect x="432" y="148" width="76" height="76" fill="rgb(250,250,250)"/>
+<text x="471.0" y="187.0" text-anchor="middle" fill="#222222" font-size="15" font-weight="600">0</text>
+<text x="471.0" y="203.0" text-anchor="middle" fill="#222222" font-size="10">0%</text>
+<text x="112" y="269.0" text-anchor="end">Accaparement</text>
+<rect x="120" y="226" width="76" height="76" fill="rgb(250,250,250)"/>
+<text x="159.0" y="265.0" text-anchor="middle" fill="#222222" font-size="15" font-weight="600">0</text>
+<text x="159.0" y="281.0" text-anchor="middle" fill="#222222" font-size="10">0%</text>
+<rect x="198" y="226" width="76" height="76" fill="rgb(250,250,250)"/>
+<text x="237.0" y="265.0" text-anchor="middle" fill="#222222" font-size="15" font-weight="600">0</text>
+<text x="237.0" y="281.0" text-anchor="middle" fill="#222222" font-size="10">0%</text>
+<rect x="276" y="226" width="76" height="76" fill="rgb(31,119,180)"/>
+<text x="315.0" y="265.0" text-anchor="middle" fill="#ffffff" font-size="15" font-weight="600">18</text>
+<text x="315.0" y="281.0" text-anchor="middle" fill="#ffffff" font-size="10">100%</text>
+<rect x="354" y="226" width="76" height="76" fill="rgb(250,250,250)"/>
+<text x="393.0" y="265.0" text-anchor="middle" fill="#222222" font-size="15" font-weight="600">0</text>
+<text x="393.0" y="281.0" text-anchor="middle" fill="#222222" font-size="10">0%</text>
+<rect x="432" y="226" width="76" height="76" fill="rgb(250,250,250)"/>
+<text x="471.0" y="265.0" text-anchor="middle" fill="#222222" font-size="15" font-weight="600">0</text>
+<text x="471.0" y="281.0" text-anchor="middle" fill="#222222" font-size="10">0%</text>
+<text x="112" y="347.0" text-anchor="end">Double presc.</text>
+<rect x="120" y="304" width="76" height="76" fill="rgb(250,250,250)"/>
+<text x="159.0" y="343.0" text-anchor="middle" fill="#222222" font-size="15" font-weight="600">0</text>
+<text x="159.0" y="359.0" text-anchor="middle" fill="#222222" font-size="10">0%</text>
+<rect x="198" y="304" width="76" height="76" fill="rgb(250,250,250)"/>
+<text x="237.0" y="343.0" text-anchor="middle" fill="#222222" font-size="15" font-weight="600">0</text>
+<text x="237.0" y="359.0" text-anchor="middle" fill="#222222" font-size="10">0%</text>
+<rect x="276" y="304" width="76" height="76" fill="rgb(250,250,250)"/>
+<text x="315.0" y="343.0" text-anchor="middle" fill="#222222" font-size="15" font-weight="600">0</text>
+<text x="315.0" y="359.0" text-anchor="middle" fill="#222222" font-size="10">0%</text>
+<rect x="354" y="304" width="76" height="76" fill="rgb(31,119,180)"/>
+<text x="393.0" y="343.0" text-anchor="middle" fill="#ffffff" font-size="15" font-weight="600">14</text>
+<text x="393.0" y="359.0" text-anchor="middle" fill="#ffffff" font-size="10">100%</text>
+<rect x="432" y="304" width="76" height="76" fill="rgb(250,250,250)"/>
+<text x="471.0" y="343.0" text-anchor="middle" fill="#222222" font-size="15" font-weight="600">0</text>
+<text x="471.0" y="359.0" text-anchor="middle" fill="#222222" font-size="10">0%</text>
+<text x="112" y="425.0" text-anchor="end">Rupture</text>
+<rect x="120" y="382" width="76" height="76" fill="rgb(250,250,250)"/>
+<text x="159.0" y="421.0" text-anchor="middle" fill="#222222" font-size="15" font-weight="600">0</text>
+<text x="159.0" y="437.0" text-anchor="middle" fill="#222222" font-size="10">0%</text>
+<rect x="198" y="382" width="76" height="76" fill="rgb(250,250,250)"/>
+<text x="237.0" y="421.0" text-anchor="middle" fill="#222222" font-size="15" font-weight="600">0</text>
+<text x="237.0" y="437.0" text-anchor="middle" fill="#222222" font-size="10">0%</text>
+<rect x="276" y="382" width="76" height="76" fill="rgb(250,250,250)"/>
+<text x="315.0" y="421.0" text-anchor="middle" fill="#222222" font-size="15" font-weight="600">0</text>
+<text x="315.0" y="437.0" text-anchor="middle" fill="#222222" font-size="10">0%</text>
+<rect x="354" y="382" width="76" height="76" fill="rgb(250,250,250)"/>
+<text x="393.0" y="421.0" text-anchor="middle" fill="#222222" font-size="15" font-weight="600">0</text>
+<text x="393.0" y="437.0" text-anchor="middle" fill="#222222" font-size="10">0%</text>
+<rect x="432" y="382" width="76" height="76" fill="rgb(31,119,180)"/>
+<text x="471.0" y="421.0" text-anchor="middle" fill="#ffffff" font-size="15" font-weight="600">10</text>
+<text x="471.0" y="437.0" text-anchor="middle" fill="#ffffff" font-size="10">100%</text>
+<text x="120" y="506" fill="#777" font-size="10">Pourcentages : part de chaque ligne (classe réelle).</text></svg>

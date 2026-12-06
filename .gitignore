@@ -33,5 +33,5 @@ broadcast/
 grpc_service/tunihara_pb2.py
 grpc_service/tunihara_pb2_grpc.py
 
-# Fichiers CSV générés par le simulateur (T13)
+# Fichiers CSV gÃ©nÃ©rÃ©s par le simulateur (T13)
 simulator/output/*.csv
