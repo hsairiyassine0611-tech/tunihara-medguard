@@ -29,7 +29,7 @@ Prérequis : **Docker Desktop** démarré (« Engine running »). Toutes les com
    docker compose exec web python -m contracts.deploy_anvil --write-env
    docker compose restart web grpc celery-worker
    ```
-5. Lancer les tests (résultat attendu : **171 passed**) :
+5. Lancer les tests (résultat attendu : **172 passed**) :
    ```bash
    docker compose exec web pytest -q
    ```
