@@ -112,3 +112,8 @@ def test_anomaly_filters_by_severity():
                                            z_score=3.4, isolation_forest_score=-0.2)
     r = client_for("auditeur_sfax").get("/api/v1/anomalies/?severity=CRITICAL")
     assert r.json()["count"] == 1
+
+
+def test_national_admin_can_use_the_django_admin(client):
+    client.force_login(StakeholderUser.objects.get(username="admin_national"))
+    assert client.get("/admin/tunisovereign_core/transferorder/").status_code == 200

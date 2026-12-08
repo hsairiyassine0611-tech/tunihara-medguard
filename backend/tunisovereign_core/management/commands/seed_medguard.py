@@ -113,7 +113,8 @@ class Command(BaseCommand):
             )
             if created:
                 user.set_password(password)
-                user.save()
+            user.is_superuser = is_staff  # staff without permissions would see an empty Django admin
+            user.save()
 
         self.stdout.write(self.style.SUCCESS(
             f"Seeded {Clinic.objects.count()} clinics, {Medication.objects.count()} medications, "
