@@ -46,6 +46,10 @@ DEMO_ACCOUNTS = {
 }
 
 st.set_page_config(page_title="Tunihara-MedGuard", page_icon="💊", layout="wide")
+# Streamlit declares lang="en": the browser then auto-translates this French page, rewrites React's text
+# nodes and React crashes ("removeChild ... n'est pas un enfant"). Mark the page French and untranslatable.
+st.html("<script>const d = window.parent.document.documentElement; d.lang = 'fr'; d.setAttribute('translate', 'no');"
+        "d.classList.add('notranslate');</script>", unsafe_allow_javascript=True)
 
 
 # =================================================================================
