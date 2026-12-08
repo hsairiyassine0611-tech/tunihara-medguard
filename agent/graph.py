@@ -1,15 +1,21 @@
 """Tunihara-MedGuard agent: a cyclic LangGraph StateGraph with PostgreSQL checkpointing.
 
-intake -> mcp_context -> ml_verification -> plan_transfer -> policy_gate -+-> zk_prover -> smart_contract -> finalize
-                                                                ^        |
-                                                                +-replan-+  (quota exceeded: cap and re-check)
+intake -> mcp_context -> ml_verification -> plan_transfer -> policy_gate -+-> zk_prover -> propose_order
+                                                                ^        |                         |
+                                                                +-replan-+                  human_approval (interrupt)
+                                     (quota exceeded: cap and re-check)       approved -> smart_contract -> finalize
+                                                                              rejected -> finalize
+
+Human gate: the agent only PROPOSES the transfer. The graph pauses on interrupt() and its state stays in
+the PostgreSQL checkpoint until a national admin approves or rejects it (resume_agent), possibly hours later.
 
 Every number (stock, quota, surplus, allocation) comes from CNAMQuotaMCP tools; the LLM only picks
 among the donor candidates the tools returned and writes the explanation. Without an LLM the agent
 still works with deterministic rules.
 
-Entry point (contract of docs/PLAN.md section 3):
-    run_agent(trigger, anomaly_id=None, execution_id=None) -> AgentLoopExecution
+Entry points:
+    run_agent(trigger, anomaly_id=None, execution_id=None) -> AgentLoopExecution   (docs/PLAN.md section 3)
+    resume_agent(thread_id, approved, approver) -> AgentLoopExecution            (admin decision)
 """
 import asyncio
 import operator
@@ -26,6 +32,7 @@ from django.db.models.functions import TruncDate
 from django.utils import timezone
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from langgraph.graph import END, START, StateGraph
+from langgraph.types import Command, interrupt
 from psycopg.conninfo import make_conninfo
 from pydantic import BaseModel, Field
 
@@ -78,6 +85,7 @@ class AgentState(TypedDict, total=False):
     receipt: dict
     status: str
     explanation: str
+    approval: dict
     mcp_calls: Annotated[list, operator.add]  # each node appends; LangGraph concatenates
     skills: Annotated[list, operator.add]
 
@@ -112,6 +120,14 @@ def _ledger():
 def build_graph(mcp, llm):
     """Nodes close over the MCP session and the LLM (neither can live in the checkpointed state)."""
 
+    async def read(name: str, uri: str):
+        data = await mcp.read(uri)
+        return data, {"tool": f"resource:{name}", "args": {"uri": uri}, "result": {}}
+
+    async def call(tool: str, **args):
+        data = await mcp.call(tool, **args)
+        return data, {"tool": tool, "args": args, "result": data}
+
     async def intake(state: AgentState) -> dict:
         def load():
             if state.get("anomaly_id"):
@@ -136,13 +152,15 @@ def build_graph(mcp, llm):
         return await sync_to_async(load)()
 
     async def mcp_context(state: AgentState) -> dict:
-        stock = await mcp.read(f"cnam://clinic/{state['clinic_code']}/stock")
-        policy = await mcp.read(f"cnam://governorate/{state['governorate']}/quota-policy")
+        stock, t_stock = await read("clinic-stock", f"cnam://clinic/{state['clinic_code']}/stock")
+        policy, t_policy = await read("quota-policy", f"cnam://governorate/{state['governorate']}/quota-policy")
         receiver = next((s for s in stock["stocks"] if s["medication_code"] == state["medication_code"]), None)
+        # keep only what the agent used, so the dashboard trace stays readable
+        t_stock["result"] = receiver or {"erreur": "médicament non stocké dans cette clinique"}
+        t_policy["result"] = policy["alert_rules"]
         if receiver is None:
-            return {"status": "MEDICATION_NOT_STOCKED", "mcp_calls": ["resource:clinic-stock"]}
-        return {"receiver_stock": receiver, "quota_policy": policy,
-                "mcp_calls": ["resource:clinic-stock", "resource:quota-policy"]}
+            return {"status": "MEDICATION_NOT_STOCKED", "mcp_calls": [t_stock, t_policy]}
+        return {"receiver_stock": receiver, "quota_policy": policy, "mcp_calls": [t_stock, t_policy]}
 
     async def ml_verification(state: AgentState) -> dict:
         def load():
@@ -173,11 +191,13 @@ def build_graph(mcp, llm):
         return update if needs_transfer else {**update, "status": "NO_ACTION"}
 
     async def plan_transfer(state: AgentState) -> dict:
-        surplus = await mcp.call("find_inter_clinic_surplus", medication_code=state["medication_code"],
-                                 governorate=state["governorate"], exclude_clinic_code=state["clinic_code"])
+        surplus, t_surplus = await call("find_inter_clinic_surplus", medication_code=state["medication_code"],
+                                        governorate=state["governorate"], exclude_clinic_code=state["clinic_code"])
         candidates = surplus["candidates"][:3]
+        t_surplus["result"] = {"donneurs": surplus["count"],
+                               "top_3": {c["clinic_code"]: c["available_units"] for c in candidates}}
         if not candidates:
-            return {"candidates": [], "status": "NO_DONOR", "mcp_calls": ["tool:find_inter_clinic_surplus"]}
+            return {"candidates": [], "status": "NO_DONOR", "mcp_calls": [t_surplus]}
         donor, rationale = candidates[0]["clinic_code"], "Règle déterministe : donneur le plus proche avec le plus grand surplus."
         if llm is not None:
             try:
@@ -189,17 +209,17 @@ def build_graph(mcp, llm):
                     donor, rationale = choice.clinic_code, choice.rationale
             except Exception as exc:  # LLM down or rate-limited: keep the deterministic choice
                 rationale += f" (LLM indisponible : {type(exc).__name__})"
-        allocation = await mcp.call("compute_transfer_allocation", medication_code=state["medication_code"],
-                                    from_clinic_code=donor, to_clinic_code=state["clinic_code"])
+        allocation, t_alloc = await call("compute_transfer_allocation", medication_code=state["medication_code"],
+                                         from_clinic_code=donor, to_clinic_code=state["clinic_code"])
         update = {"candidates": candidates, "donor_code": donor, "rationale": rationale, "allocation": allocation,
                   "units": allocation["recommended_units"], "max_quota": allocation["max_quota_units"],
                   "replans": 0,
-                  "mcp_calls": ["tool:find_inter_clinic_surplus", "tool:compute_transfer_allocation"]}
+                  "mcp_calls": [t_surplus, t_alloc]}
         return update if allocation["recommended_units"] > 0 else {**update, "status": "NOTHING_TO_TRANSFER"}
 
     async def policy_gate(state: AgentState) -> dict:
-        check = await mcp.call("check_cnam_quota", units=state["units"], max_quota=state["max_quota"])
-        return {"quota_check": check, "mcp_calls": ["tool:check_cnam_quota"]}
+        check, t_check = await call("check_cnam_quota", units=state["units"], max_quota=state["max_quota"])
+        return {"quota_check": check, "mcp_calls": [t_check]}
 
     def route_policy(state: AgentState) -> str:
         if state["quota_check"]["within_quota"]:
@@ -230,29 +250,58 @@ def build_graph(mcp, llm):
                                                        state["units"], state["max_quota"])
         return {"zk": zk, "skills": [zk["skill"]]}
 
-    async def smart_contract(state: AgentState) -> dict:
-        def settle():
+    async def propose_order(state: AgentState) -> dict:
+        # its own node: on resume LangGraph re-runs only the interrupted node, so the order is created once
+        def create():
             order = TransferOrder.objects.create(
                 agent_execution_id=state["execution_id"],
                 medication=Medication.objects.get(code=state["medication_code"]),
                 from_clinic_id=_clinic_id(state["donor_code"]), to_clinic_id=_clinic_id(state["clinic_code"]),
                 quantity=state["units"])
+            _save_execution(state, "AWAITING_APPROVAL",
+                            f"{_transfer_facts(state)} En attente de validation par l'administrateur national.")
+            return order.id
+        return {"transfer_order_id": await sync_to_async(create)()}
+
+    async def human_approval(state: AgentState) -> dict:
+        # pauses the graph; the checkpoint keeps the state until resume_agent() brings the admin's decision
+        decision = interrupt({"transfer_order_id": state["transfer_order_id"], "units": state["units"],
+                              "max_quota": state["max_quota"], "from": state["donor_code"],
+                              "to": state["clinic_code"], "medication": state["medication_code"]})
+        return {"approval": decision}
+
+    def route_approval(state: AgentState) -> str:
+        return "smart_contract" if state["approval"].get("approved") else "finalize"
+
+    async def smart_contract(state: AgentState) -> dict:
+        def settle():
+            order = TransferOrder.objects.get(id=state["transfer_order_id"])
+            order.status = TransferOrder.Status.APPROVED
+            order.save(update_fields=["status"])
             anchor = _ledger()
             if anchor is None:
-                return order.id, {}, "AWAITING_CHAIN"
+                return {}, "AWAITING_CHAIN"
             receipt = anchor(order, state["zk"]["commitment"], state["zk"]["public_inputs"])
             order.status = TransferOrder.Status.ANCHORED
             order.save(update_fields=["status"])
-            return order.id, {"tx_hash": receipt.tx_hash, "block_number": receipt.block_number}, "ANCHORED"
-        order_id, receipt, status = await sync_to_async(settle)()
-        return {"transfer_order_id": order_id, "receipt": receipt, "status": status}
+            return {"tx_hash": receipt.tx_hash, "block_number": receipt.block_number}, "ANCHORED"
+        receipt, status = await sync_to_async(settle)()
+        return {"receipt": receipt, "status": status}
 
     async def finalize(state: AgentState) -> dict:
-        status = state.get("status") or ("QUOTA_BLOCKED" if state.get("quota_check") else "DONE")
+        approval = state.get("approval") or {}
+        if approval and not approval.get("approved"):
+            status = "REJECTED"
+
+            def reject():
+                TransferOrder.objects.filter(id=state["transfer_order_id"]).update(status=TransferOrder.Status.REJECTED)
+            await sync_to_async(reject)()
+        else:
+            status = state.get("status") or ("QUOTA_BLOCKED" if state.get("quota_check") else "DONE")
         if status in ("AWAITING_CHAIN", "ANCHORED"):
-            facts = (f"Transfert de {state['units']} unités de {state['medication_code']} de {state['donor_code']} "
-                     f"vers {state['clinic_code']} (quota CNAM {state['max_quota']}, re-planifications : "
-                     f"{state.get('replans', 0)}). {state['rationale']}")
+            facts = f"{_transfer_facts(state)} Validé par {approval.get('by', '?')}."
+        elif status == "REJECTED":
+            facts = f"{_transfer_facts(state)} Refusé par {approval.get('by', '?')} : aucun ancrage on-chain."
         else:
             facts = f"Aucun transfert ({status}) pour {state.get('clinic_code')} / {state.get('medication_code')}."
         explanation = facts
@@ -264,21 +313,8 @@ def build_graph(mcp, llm):
             except Exception:
                 pass  # keep the factual sentence
 
-        def save():
-            execution = AgentLoopExecution.objects.get(id=state["execution_id"])
-            execution.parsed_intent_json = {**execution.parsed_intent_json, "status": status,
-                                            "clinic_code": state.get("clinic_code"),
-                                            "medication_code": state.get("medication_code"),
-                                            "governorate": state.get("governorate"),
-                                            "donor_code": state.get("donor_code"),
-                                            "zk_commitment": state.get("zk", {}).get("commitment")}
-            execution.mcp_tools_invoked = state.get("mcp_calls", [])
-            execution.skills_executed = state.get("skills", [])
-            execution.final_recommendation = explanation
-            execution.confidence_score = {"ANCHORED": 0.95, "AWAITING_CHAIN": 0.9, "NO_ACTION": 0.95}.get(status, 0.5)
-            execution.save()
         if state.get("execution_id"):
-            await sync_to_async(save)()
+            await sync_to_async(_save_execution)(state, status, explanation)
         return {"status": status, "explanation": explanation}
 
     def stop_or(next_node):
@@ -287,7 +323,8 @@ def build_graph(mcp, llm):
     builder = StateGraph(AgentState)
     for name, node in [("intake", intake), ("mcp_context", mcp_context), ("ml_verification", ml_verification),
                        ("plan_transfer", plan_transfer), ("policy_gate", policy_gate), ("replan", replan),
-                       ("zk_prover", zk_prover), ("smart_contract", smart_contract), ("finalize", finalize)]:
+                       ("zk_prover", zk_prover), ("propose_order", propose_order),
+                       ("human_approval", human_approval), ("smart_contract", smart_contract), ("finalize", finalize)]:
         builder.add_node(name, node)
     builder.add_edge(START, "intake")
     builder.add_conditional_edges("intake", stop_or("mcp_context"), ["mcp_context", "finalize"])
@@ -296,10 +333,38 @@ def build_graph(mcp, llm):
     builder.add_conditional_edges("plan_transfer", stop_or("policy_gate"), ["policy_gate", "finalize"])
     builder.add_conditional_edges("policy_gate", route_policy, ["zk_prover", "replan", "finalize"])
     builder.add_edge("replan", "policy_gate")  # the cycle
-    builder.add_conditional_edges("zk_prover", stop_or("smart_contract"), ["smart_contract", "finalize"])
+    builder.add_conditional_edges("zk_prover", stop_or("propose_order"), ["propose_order", "finalize"])
+    builder.add_edge("propose_order", "human_approval")
+    builder.add_conditional_edges("human_approval", route_approval, ["smart_contract", "finalize"])  # human gate
     builder.add_edge("smart_contract", "finalize")
     builder.add_edge("finalize", END)
     return builder
+
+
+def _transfer_facts(state) -> str:
+    return (f"Transfert de {state['units']} unités de {state['medication_code']} de {state['donor_code']} "
+            f"vers {state['clinic_code']} (quota CNAM {state['max_quota']}, re-planifications : "
+            f"{state.get('replans', 0)}). {state['rationale']}")
+
+
+CONFIDENCE = {"ANCHORED": 0.95, "AWAITING_CHAIN": 0.9, "AWAITING_APPROVAL": 0.9, "REJECTED": 0.9, "NO_ACTION": 0.95}
+
+
+def _save_execution(state, status: str, explanation: str) -> None:
+    execution = AgentLoopExecution.objects.get(id=state["execution_id"])
+    execution.parsed_intent_json = {**execution.parsed_intent_json, "status": status,
+                                    "clinic_code": state.get("clinic_code"),
+                                    "medication_code": state.get("medication_code"),
+                                    "governorate": state.get("governorate"),
+                                    "donor_code": state.get("donor_code"),
+                                    "max_quota": state.get("max_quota"),
+                                    "approved_by": (state.get("approval") or {}).get("by"),
+                                    "zk_commitment": state.get("zk", {}).get("commitment")}
+    execution.mcp_tools_invoked = state.get("mcp_calls", [])
+    execution.skills_executed = state.get("skills", [])
+    execution.final_recommendation = explanation
+    execution.confidence_score = CONFIDENCE.get(status, 0.5)
+    execution.save()
 
 
 def _clinic_id(code: str):
@@ -333,6 +398,27 @@ async def aget_checkpoint(thread_id: str) -> dict:
     async with AsyncPostgresSaver.from_conn_string(_conninfo()) as saver:
         graph = build_graph(None, None).compile(checkpointer=saver)
         return (await graph.aget_state({"configurable": {"thread_id": thread_id}})).values
+
+
+async def aresume_agent(thread_id: str, approved: bool, approver: str) -> dict:
+    """Brings the admin's decision to a graph paused on human_approval (raises LookupError if none is)."""
+    config = {"configurable": {"thread_id": thread_id}}
+    async with AsyncPostgresSaver.from_conn_string(_conninfo()) as saver:
+        await saver.setup()
+        graph = build_graph(None, get_llm()).compile(checkpointer=saver)  # the remaining nodes need no MCP
+        pending = (await graph.aget_state(config)).next or ()
+        if approved and "smart_contract" in pending:  # approved earlier but the chain was down: retry the anchoring
+            return await graph.ainvoke(None, config)
+        if "human_approval" not in pending:
+            raise LookupError(f"aucun transfert en attente d'approbation dans le fil {thread_id}")
+        return await graph.ainvoke(Command(resume={"approved": approved, "by": approver}), config)
+
+
+def resume_agent(thread_id: str, approved: bool, approver: str) -> AgentLoopExecution:
+    """Synchronous wrapper used by the approve / reject API (same thread trick as run_agent)."""
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        final = pool.submit(asyncio.run, aresume_agent(thread_id, approved, approver)).result()
+    return AgentLoopExecution.objects.get(id=final["execution_id"])
 
 
 def run_agent(trigger: str, anomaly_id: int | None = None, execution_id: int | None = None) -> AgentLoopExecution:

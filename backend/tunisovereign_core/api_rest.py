@@ -215,12 +215,34 @@ class TransferOrderViewSet(viewsets.ReadOnlyModelViewSet):
 
     @action(detail=True, methods=["post"], permission_classes=[IsNationalAdmin])
     def approve(self, request, pk=None):
+        """POST /api/v1/transfer-orders/{id}/approve/ — the national admin validates: the agent resumes and anchors."""
+        return self._decide(request, approved=True)
+
+    @action(detail=True, methods=["post"], permission_classes=[IsNationalAdmin])
+    def reject(self, request, pk=None):
+        """POST /api/v1/transfer-orders/{id}/reject/ — the national admin refuses: nothing goes on-chain."""
+        return self._decide(request, approved=False)
+
+    def _decide(self, request, approved: bool):
+        from agent.graph import resume_agent  # lazy: the agent stack is heavy
         order = self.get_object()
-        if order.status != TransferOrder.Status.PROPOSED:
+        retry = approved and order.status == TransferOrder.Status.APPROVED  # anchoring failed last time
+        if order.status != TransferOrder.Status.PROPOSED and not retry:
             return Response({"detail": f"Ordre déjà {order.get_status_display().lower()}."},
                             status=status.HTTP_409_CONFLICT)
-        order.status = TransferOrder.Status.APPROVED
-        order.save(update_fields=["status"])
+        try:
+            resume_agent(order.agent_execution.thread_id, approved, request.user.username)
+        except LookupError:  # order not paused in an agent run (created by hand): plain status change
+            if order.status != TransferOrder.Status.PROPOSED:
+                return Response({"detail": f"Ordre déjà {order.get_status_display().lower()}."},
+                                status=status.HTTP_409_CONFLICT)
+            order.status = TransferOrder.Status.APPROVED if approved else TransferOrder.Status.REJECTED
+            order.save(update_fields=["status"])
+        except Exception as exc:  # chain or LLM down: decision kept, anchoring can be retried with approve
+            return Response({"detail": f"Ancrage impossible pour l'instant ({type(exc).__name__}) : "
+                                       "relancer l'approbation quand la blockchain est disponible."},
+                            status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        order.refresh_from_db()
         return Response(TransferOrderSerializer(order).data)
 
 
@@ -254,7 +276,12 @@ def darja_intent(request):
         final_recommendation="",
         confidence_score=0.0,
     )
-    execution = run_agent(AgentLoopExecution.TriggerSource.DARJA_INTENT, execution_id=execution.id)
+    try:
+        execution = run_agent(AgentLoopExecution.TriggerSource.DARJA_INTENT, execution_id=execution.id)
+    except Exception as exc:  # MCP, chain or database unreachable: a clear 503 instead of a 500
+        return Response({"thread_id": execution.thread_id, "status": "AGENT_UNAVAILABLE",
+                         "detail": f"L'agent n'a pas pu terminer ({type(exc).__name__})."},
+                        status=status.HTTP_503_SERVICE_UNAVAILABLE)
     order = TransferOrder.objects.filter(agent_execution=execution).first()
     return Response({"thread_id": execution.thread_id, "status": execution.parsed_intent_json.get("status"),
                      "recommendation": execution.final_recommendation,

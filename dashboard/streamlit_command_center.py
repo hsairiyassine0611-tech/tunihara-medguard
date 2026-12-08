@@ -70,6 +70,14 @@ def api_get(path: str) -> dict:
     return r.json()
 
 
+def api_post(path: str) -> httpx.Response:
+    """POST sans corps sur l'API REST avec le token (ex. approuver un ordre de transfert)."""
+    r = httpx.post(f"{API_URL}{path}", headers=_auth_headers(), timeout=60)  # l'ancrage blockchain prend du temps
+    if r.status_code == 401:
+        raise SessionExpired
+    return r
+
+
 def graphql(query: str, variables: dict | None = None) -> dict:
     """Envoie une requête à /graphql/ (T01) avec le token et renvoie la partie « data ».
 
@@ -374,12 +382,32 @@ def agent_panel(role: str) -> None:
         st.write(f"🚚 {order['quantity']} × {med_names.get(order['medication'], order['medication'])} : "
                  f"{clinic_names.get(str(order['from_clinic']), order['from_clinic'])} → "
                  f"{clinic_names.get(str(order['to_clinic']), order['to_clinic'])} — statut **{order['status']}**")
+        _approval_controls(role, order)
     else:
         st.caption("Pas d'ordre de transfert pour cette exécution.")
 
     if e.get("zk_receipt"):
         st.session_state["tx_to_verify"] = e["zk_receipt"]["tx_hash"]  # pré-remplit le vérificateur
         st.caption("Cette exécution a une preuve blockchain : elle est pré-remplie dans le vérificateur ci-dessous.")
+
+
+def _approval_controls(role: str, order: dict) -> None:
+    """L'agent ne fait que PROPOSER : seul l'admin national valide (ancrage on-chain) ou refuse."""
+    if order["status"] != "PROPOSED":
+        return
+    if role != "NATIONAL_ADMIN":
+        st.warning("⏳ En attente de validation par l'administrateur national.")
+        return
+    ok, no = st.columns(2)
+    for col, verb, label in ((ok, "approve", "✅ Approuver et ancrer"), (no, "reject", "❌ Refuser")):
+        if col.button(label, key=f"{verb}-{order['id']}", width="stretch"):
+            with st.spinner("Décision transmise à l'agent…"):
+                r = api_post(f"/api/v1/transfer-orders/{order['id']}/{verb}/")
+            if r.status_code == 200:
+                st.success(f"Ordre {r.json()['status']}.")
+                st.rerun()
+            else:
+                st.error(r.json().get("detail", f"Erreur {r.status_code}"))
 
 
 # =================================================================================

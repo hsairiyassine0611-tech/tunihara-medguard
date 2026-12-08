@@ -29,7 +29,7 @@ Prérequis : **Docker Desktop** démarré (« Engine running »). Toutes les com
    docker compose exec web python -m contracts.deploy_anvil --write-env
    docker compose restart web grpc celery-worker
    ```
-5. Lancer les tests (résultat attendu : **169 passed**) :
+5. Lancer les tests (résultat attendu : **171 passed**) :
    ```bash
    docker compose exec web pytest -q
    ```
@@ -37,7 +37,9 @@ Prérequis : **Docker Desktop** démarré (« Engine running »). Toutes les com
    ```bash
    docker compose exec grpc python -m simulator.realistic_simulator --from-db --clinics KAS-HR-01,GAF-HR-01 --days 25 --end-today --csv-out /tmp/t13.csv
    ```
-   Attendu : des lignes « agent lancé, thread_id=… », puis des transferts `ANCHORED` visibles dans le dashboard (panneau blockchain).
+   Attendu : des lignes « agent lancé, thread_id=… » ; l'agent **propose** chaque transfert (statut `PROPOSED`, exécution `AWAITING_APPROVAL`).
+   Connecté en `admin_national`, ouvrir l'inspecteur de l'agent et cliquer **Approuver et ancrer** (ou **Refuser**) : le transfert passe `ANCHORED` et apparaît dans le panneau blockchain.
+   Équivalent API : `POST /api/v1/transfer-orders/{id}/approve/` ou `/reject/` (réservé à l'admin national, 403 pour les autres rôles).
 7. Recalculer les métriques ML (Precision, Recall, F1) :
    ```bash
    docker compose exec web python manage.py evaluate_detector --out /tmp/metrics
@@ -110,11 +112,11 @@ Pharmacien ─REST+JWT─► web (darja-intent) ─────────┤
 | IsolationForest | 0,54 | 0,76 | 0,63 |
 | **Détecteur complet** | **0,75** | **0,99** | **0,85** |
 
-- **Démo complète** : des anomalies détectées par le ML déclenchent l'agent, qui plafonne la quantité au quota CNAM (boucle `replan`) et ancre l'engagement sur Anvil (transaction confirmée, `status 1`).
+- **Démo complète** : des anomalies détectées par le ML déclenchent l'agent, qui plafonne la quantité au quota CNAM (boucle `replan`) puis s'arrête (`interrupt` LangGraph, état gardé dans le checkpoint PostgreSQL) jusqu'à la décision de l'admin national ; après approbation il reprend et ancre l'engagement sur Anvil (transaction confirmée, `status 1`).
 
 ## ⚠️ Limites connues
 
-- Pas d'approbation humaine dans la boucle de l'agent : le contrôle est automatique (quota vérifié par le tool MCP et par le contrat).
+- Un seul niveau d'approbation (admin national) ; pas de double validation ni de délai d'expiration des propositions.
 - L'« engagement ZK » est un engagement SHA-256 salé, pas une preuve à divulgation nulle (zk-SNARK) ; aucune donnée médicale ne part on-chain.
 - Demande darja en texte seulement (pas de reconnaissance vocale Whisper).
 - `POST /api/v1/darja-intent/` exécute l'agent dans la requête (quelques secondes) et renvoie une erreur 500 si la blockchain est injoignable.
